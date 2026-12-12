@@ -28,6 +28,7 @@ The plan covers the web application, the database, file storage, authentication,
 | Server logic | Supabase Edge Functions or Netlify Functions | The only place privileged keys are used |
 | Email | Resend, from `childrenstheatre.com.au` (subdomain to be set) | Sent only from server functions. Messages carry a prompt to sign in, never governance content |
 | Source code | GitHub (private repository) | Branch protection, dependency alerts |
+| Investment Fund module | Same stack, separate `fund` schema and buckets | Walled off from the Board module. Full detail in `docs/investment-fund-plan.md` |
 
 ## 3. Key assumptions
 
