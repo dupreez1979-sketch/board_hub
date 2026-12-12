@@ -1,0 +1,7 @@
+node_modules
+dist
+.env
+.env.*
+*.local
+# Licensed brand font: keep out of the repository until it is private
+public/fonts/

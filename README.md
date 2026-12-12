@@ -1,0 +1,24 @@
+# Board Hub
+
+Governance portal for the board of the National Children's Theatre Initiative.
+
+This stage is a clickable prototype of the user interface. All data is fictional sample data held in the browser. Nothing is sent to a server, and email, downloads, uploads and sign in are simulated.
+
+## Run it
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+## What is here
+
+- `src/pages` holds one file per area: dashboard, meetings, agenda and minutes editor, board pack reader, actions and decisions, circular resolutions, documents and signatures, people, interests, committees, annual work plan, settings and audit log.
+- `src/store.ts` holds the prototype data store and the rules (stages, permissions, voting, pack building).
+- `src/seed.ts` holds the sample data.
+- `docs/security-plan.md` is the security plan for the real build (Supabase, Netlify, Australian Privacy Act, ACNC Governance Standards).
+
+The brand display font is licensed and is not stored in this repository. Place `CharlieKingdom.woff` in `public/fonts/` locally.
