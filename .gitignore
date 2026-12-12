@@ -5,3 +5,4 @@ dist
 *.local
 # Licensed brand font: keep out of the repository until it is private
 public/fonts/
+*.tsbuildinfo
