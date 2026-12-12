@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, FileText, Plus, Trash2 } from 'lucide-react'
-import { can, castResolutionBallot, evaluateResolution, log, mutate, newDoc, personName, sendEmail, toast, useMe, useStore } from '../store'
+import { can, canSeeFile, canSeeResolution, castResolutionBallot, evaluateResolution, log, mutate, newDoc, personName, sendEmail, toast, useMe, useStore } from '../store'
 import { OUTCOME_LABEL, OUTCOME_TONE, ago, fmtDate, fmtDateTime, nowISO, todayISO, uid } from '../lib'
 import { Avatar, Empty, Field, Menu, Modal, Page, PeoplePicker, PersonSelect, Prose, RichText, Tag, confirmDialog } from '../ui'
 import { BallotModal, Tally } from './AgendaEditor'
@@ -19,6 +19,7 @@ const local = (iso: string) => (iso ? iso.slice(0, 16) : '')
 
 function ResolutionForm({ kind, init, onClose }: { kind: Resolution['kind']; init?: Resolution; onClose: () => void }) {
   const s = useStore()
+  const me = useMe()
   const nav = useNavigate()
   const week = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 16)
   const [f, setF] = useState<Resolution>(init ?? {
@@ -53,7 +54,7 @@ function ResolutionForm({ kind, init, onClose }: { kind: Resolution['kind']; ini
       <div className="stack tight"><div className="label">Documents</div>
         {f.docs.map(d => <div key={d.id} className="docrow"><FileText size={15} /><span className="grow small bold">{d.name}</span><button className="iconbtn" aria-label="Remove" onClick={() => set({ docs: f.docs.filter(x => x.id !== d.id) })}><Trash2 size={14} /></button></div>)}
         <label className="drop">Click to add a document<input type="file" hidden multiple onChange={e => { set({ docs: [...f.docs, ...[...(e.target.files ?? [])].map(x => newDoc(x.name))] }); e.target.value = '' }} /></label>
-        <select value="" onChange={e => { const g = s.files.find(x => x.id === e.target.value); if (g) set({ docs: [...f.docs, newDoc(g.name, 'governance', g.pages)] }) }}><option value="">Or pick a governance document</option>{s.files.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
+        <select value="" onChange={e => { const g = s.files.find(x => x.id === e.target.value); if (g) set({ docs: [...f.docs, newDoc(g.name, 'governance', g.pages)] }) }}><option value="">Or pick a governance document</option>{s.files.filter(g => canSeeFile(s.folders, me, g)).map(g => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
       </div>
     </Modal>
   )
@@ -67,7 +68,7 @@ export function Between() {
   const [status, setStatus] = useState('')
   const [q, setQ] = useState('')
   const [form, setForm] = useState<null | Resolution['kind']>(null)
-  const rows = s.resolutions.filter(r => (r.status !== 'draft' || can(me, 'manage')) && (!type || r.kind === type) && (!status || r.status === status) && r.title.toLowerCase().includes(q.toLowerCase()))
+  const rows = s.resolutions.filter(r => canSeeResolution(me, r) && (!type || r.kind === type) && (!status || r.status === status) && r.title.toLowerCase().includes(q.toLowerCase()))
   return (
     <Page title="Between" accent="meetings" sub="Circular resolutions let the board decide without waiting for a meeting. Reports keep the board informed in between."
       actions={can(me, 'manage') && <Menu trigger={<button className="btn"><Plus size={16} />Add</button>} items={[{ label: 'Circular resolution', onClick: () => setForm('resolution') }, { label: 'Between meeting report', onClick: () => setForm('report') }]} />}>
@@ -99,7 +100,9 @@ export function BetweenDetail() {
   const [dlg, setDlg] = useState<'' | 'cast' | 'assist' | 'edit' | 'details'>('')
   const [comment, setComment] = useState('')
   if (!r) return <Empty title="Not found" action={<button className="btn small" onClick={() => nav('/between')}>Back</button>} />
+  if (!canSeeResolution(me, r)) return <Navigate to="/between" replace />
   const host = can(me, 'manage')
+  const mayComment = r.voters.includes(me.id) || host
   const up = (fn: (x: Resolution) => void) => mutate(st => fn(st.resolutions.find(x => x.id === r.id)!))
   const mine = r.ballots.find(b => b.person === me.id)
   const pending = r.voters.filter(v => !r.ballots.some(b => b.person === v))
@@ -131,8 +134,8 @@ export function BetweenDetail() {
           {!report && <div className="card stack"><h3>Discussion</h3>
             <div className="thread">{r.comments.map(c => <div key={c.id} className="c"><Avatar id={c.by} size="sm" /><div><b>{personName(c.by)}</b> <span className="tiny muted">{ago(c.at)}</span><div>{c.text}</div></div></div>)}
               {r.comments.length === 0 && <p className="muted small">No comments yet.</p>}</div>
-            {r.status !== 'closed' && <div className="row top"><textarea style={{ minHeight: 44 }} placeholder="Add a comment for the other voters" value={comment} onChange={e => setComment(e.target.value)} />
-              <button className="btn small" disabled={!comment.trim()} onClick={() => { up(x => { x.comments.push({ id: uid(), by: me.id, at: nowISO(), text: comment }) }); setComment('') }}>Post</button></div>}
+            {r.status !== 'closed' && mayComment && <div className="row top"><textarea style={{ minHeight: 44 }} placeholder="Add a comment for the other voters" value={comment} onChange={e => setComment(e.target.value)} />
+              <button className="btn small" disabled={!comment.trim()} onClick={() => { up(x => { x.comments.push({ id: uid(), by: me.id, at: nowISO(), text: comment.trim() }) }); log('Between meetings', `Commented on ${r.title}`); setComment('') }}>Post</button></div>}
             <p className="tiny muted">Voters are notified of new comments and can also reply from the notification email.</p></div>}
         </div>
         {!report && <div className="card stack">

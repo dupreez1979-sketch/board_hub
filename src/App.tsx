@@ -4,8 +4,8 @@ import {
   CalendarDays, CheckSquare, ClipboardList, FileText, FolderOpen, Gavel, LayoutDashboard, Mail, Scale, Search, Settings as Cog, ShieldCheck,
   Users, UsersRound, CalendarRange, ChevronDown,
 } from 'lucide-react'
-import { allActions, allDecisions, can, canSeeMeeting, isOverdue, mutate, resetDemo, useMe, useStore } from './store'
-import { ACCESS_LABEL, fmtDate, fullName, stripHtml } from './lib'
+import { allActions, can, canSeeFile, canSeeMeeting, canSeeResolution, isOverdue, mutate, openMeetingVotes, resetDemo, useMe, useStore, visibleDecisions } from './store'
+import { ACCESS_LABEL, fmtDate, fullName, nowISO, stripHtml } from './lib'
 import { Avatar, ConfirmHost, Menu, Modal, Shape, Tag, Toast } from './ui'
 import Dashboard from './pages/Dashboard'
 import { Meetings, MeetingPage, EmailHistory } from './pages/Meetings'
@@ -14,7 +14,7 @@ import { PackReader, DocView } from './pages/Pack'
 import { Actions, Decisions } from './pages/Registers'
 import { Between, BetweenDetail } from './pages/Between'
 import { Documents, SignPage } from './pages/Documents'
-import { People, Interests, Committees } from './pages/People'
+import { People, Interests, Committees, Profile } from './pages/People'
 import { WorkPlan, SettingsPage, AuditLog } from './pages/Admin'
 
 function SignIn() {
@@ -35,7 +35,7 @@ function SignIn() {
         <div className="tiny" style={{ color: 'rgba(255,248,231,.6)' }}>Theatre for Every Child.</div>
       </div>
       <div className="auth-form">
-        <form className="box stack" onSubmit={e => { e.preventDefault(); step === 'password' ? setStep('mfa') : mutate(s => { s.signedIn = true }) }}>
+        <form className="box stack" onSubmit={e => { e.preventDefault(); step === 'password' ? setStep('mfa') : mutate(s => { s.signedIn = true; const p = s.people.find(x => x.id === s.userId); if (p) p.lastSignIn = nowISO() }) }}>
           {step === 'password' ? (
             <>
               <h2>Sign in</h2>
@@ -78,10 +78,10 @@ function SearchModal({ onClose }: { onClose: () => void }) {
       }))
       if (m.pack) out.push({ type: 'Board packs', title: `Board pack: ${m.title}`, sub: fmtDate(m.date), to: `/meetings/${m.id}/pack` })
     })
-    s.files.filter(f => { const fo = s.folders.find(x => x.id === f.folderId); return !fo?.boardOnly || can(me, 'boardOnly') })
+    s.files.filter(f => canSeeFile(s.folders, me, f))
       .forEach(f => out.push({ type: 'Governance documents', title: f.name, sub: s.folders.find(x => x.id === f.folderId)?.name ?? 'Documents', to: '/documents' }))
-    s.resolutions.forEach(r => out.push({ type: 'Between meetings', title: r.title, sub: r.kind === 'report' ? 'Report' : 'Circular resolution', to: `/between/${r.id}` }))
-    allDecisions(s).forEach(d => out.push({ type: 'Decisions', title: d.title, sub: `${fmtDate(d.date)}. ${stripHtml(d.body).slice(0, 70)}`, to: '/decisions' }))
+    s.resolutions.filter(r => canSeeResolution(me, r)).forEach(r => out.push({ type: 'Between meetings', title: r.title, sub: r.kind === 'report' ? 'Report' : 'Circular resolution', to: `/between/${r.id}` }))
+    visibleDecisions(s, me).forEach(d => out.push({ type: 'Decisions', title: d.title, sub: `${fmtDate(d.date)}. ${stripHtml(d.body).slice(0, 70)}`, to: '/decisions' }))
     const needle = q.trim().toLowerCase()
     return out.filter(r => (type === 'All' || r.type === type) && needle && (r.title + ' ' + r.sub).toLowerCase().includes(needle)).slice(0, 30)
   }, [q, type, s, me])
@@ -114,7 +114,7 @@ function Shell() {
   }, [])
   const myActions = allActions(s).filter(a => a.minute.owners?.includes(me.id) && !['done', 'cancelled'].includes(a.minute.status ?? '')).length
   const toSign = s.files.filter(f => f.sign?.status === 'pending' && f.sign.signers.includes(me.id) && !f.sign.signed.includes(me.id)).length
-  const openVotes = s.resolutions.filter(r => r.status === 'voting' && r.voters.includes(me.id) && !r.ballots.some(b => b.person === me.id)).length
+  const openVotes = s.resolutions.filter(r => r.status === 'voting' && r.voters.includes(me.id) && !r.ballots.some(b => b.person === me.id)).length + openMeetingVotes(s, me).length
   const L = ({ to, icon: I, children, badge, end }: { to: string; icon: typeof Users; children: string; badge?: number; end?: boolean }) =>
     <NavLink to={to} end={end} className={({ isActive }) => (isActive ? 'on' : '')}><I size={17} />{children}{!!badge && <span className="badge">{badge}</span>}</NavLink>
   return (
@@ -155,7 +155,7 @@ function Shell() {
           <div className="right" />
           <Menu trigger={<button className="row" style={{ background: 'none', border: 0, cursor: 'pointer', gap: 8, color: 'var(--ink)' }}>
             <Avatar id={me.id} /><span style={{ textAlign: 'left' }}><span className="bold" style={{ display: 'block', lineHeight: 1.2 }}>{fullName(me)}</span><span className="tiny muted">{ACCESS_LABEL[me.access]}</span></span><ChevronDown size={15} /></button>}
-            items={[{ heading: 'Signed in with two-step check' }, { label: 'My profile and security', onClick: () => nav('/people') }, 'sep', { label: 'Sign out', onClick: () => mutate(st => { st.signedIn = false }) }]} />
+            items={[{ heading: 'Signed in with two-step check' }, { label: 'My profile and security', onClick: () => nav('/profile') }, 'sep', { label: 'Sign out', onClick: () => mutate(st => { st.signedIn = false }) }]} />
         </header>
         <main className="main">
           <Routes>
@@ -176,8 +176,10 @@ function Shell() {
             <Route path="/interests" element={<Interests />} />
             <Route path="/committees" element={<Committees />} />
             <Route path="/workplan" element={<WorkPlan />} />
-            <Route path="/settings" element={can(me, 'admin') ? <SettingsPage /> : <Navigate to="/" />} />
-            <Route path="/audit" element={can(me, 'admin') ? <AuditLog /> : <Navigate to="/" />} />
+            <Route path="/profile" element={<Profile />} />
+            {/* both pages explain the restriction themselves to people without admin access */}
+            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/audit" element={<AuditLog />} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         </main>

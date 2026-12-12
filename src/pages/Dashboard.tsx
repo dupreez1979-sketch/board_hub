@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { allActions, can, canSeeMeeting, isOverdue, useMe, useStore } from '../store'
+import { allActions, can, canSeeMeeting, isOverdue, openMeetingVotes, useMe, useStore } from '../store'
 import { STAGE_LABEL, STAGE_TONE, STATUS_LABEL, fmtDate, fmtTime, isPast, stageIdx } from '../lib'
 import { DateBlock, Empty, Page, Tabs, Tag } from '../ui'
 import type { Meeting } from '../types'
@@ -39,6 +39,7 @@ export default function Dashboard() {
   const actions = allActions(s).filter(a => a.minute.owners?.includes(me.id) && !['done', 'cancelled'].includes(a.minute.status ?? ''))
   const toSign = s.files.filter(f => f.sign?.status === 'pending' && f.sign.signers.includes(me.id) && !f.sign.signed.includes(me.id))
   const votes = s.resolutions.filter(r => r.status === 'voting' && r.voters.includes(me.id) && !r.ballots.some(b => b.person === me.id))
+  const meetingVotes = openMeetingVotes(s, me)
   const ending = can(me, 'admin') ? s.people.filter(p => p.tenureEnd && !p.removed && (new Date(p.tenureEnd).getTime() - Date.now()) / 86400000 < 42) : []
 
   return (
@@ -57,7 +58,7 @@ export default function Dashboard() {
           </div>
         </div>
         <div>
-          <Tabs value={side} onChange={setSide} tabs={[{ id: 'actions', label: 'My actions', count: actions.length }, { id: 'sign', label: 'To sign', count: toSign.length }, { id: 'votes', label: 'To vote', count: votes.length }]} />
+          <Tabs value={side} onChange={setSide} tabs={[{ id: 'actions', label: 'My actions', count: actions.length }, { id: 'sign', label: 'To sign', count: toSign.length }, { id: 'votes', label: 'To vote', count: votes.length + meetingVotes.length }]} />
           <div className="card flush pop">
             {side === 'actions' && (actions.length ? actions.map(a => (
               <div key={a.minute.id} className="lrow click" onClick={() => nav('/actions')}>
@@ -71,12 +72,18 @@ export default function Dashboard() {
                 <button className="btn small" onClick={() => nav(`/documents/sign/${f.id}`)}>Sign</button>
               </div>
             )) : <Empty title="Nothing to sign">Documents that need your signature will appear here.</Empty>)}
-            {side === 'votes' && (votes.length ? votes.map(r => (
-              <div key={r.id} className="lrow">
-                <div className="grow"><div className="title">{r.title}</div><div className="small muted">Circular resolution · closes {fmtDate(r.closes)}</div></div>
-                <button className="btn small" onClick={() => nav(`/between/${r.id}`)}>Vote</button>
-              </div>
-            )) : <Empty title="No open votes">Circular resolutions waiting for your vote will appear here.</Empty>)}
+            {side === 'votes' && (votes.length + meetingVotes.length ? <>
+              {meetingVotes.map(({ meeting, item }) => (
+                <div key={item.id} className="lrow">
+                  <div className="grow"><div className="title">{item.title}</div><div className="small muted">Meeting vote · {meeting.title}</div></div>
+                  <button className="btn small" onClick={() => nav(`/meetings/${meeting.id}`)}>Vote</button>
+                </div>))}
+              {votes.map(r => (
+                <div key={r.id} className="lrow">
+                  <div className="grow"><div className="title">{r.title}</div><div className="small muted">Circular resolution · closes {fmtDate(r.closes)}</div></div>
+                  <button className="btn small" onClick={() => nav(`/between/${r.id}`)}>Vote</button>
+                </div>))}
+            </> : <Empty title="No open votes">Meeting votes and circular resolutions waiting for your vote will appear here.</Empty>)}
           </div>
         </div>
       </div>

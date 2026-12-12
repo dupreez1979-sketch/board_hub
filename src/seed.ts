@@ -9,18 +9,20 @@ const P = (id: string, firstName: string, lastName: string, position: string, ac
   id, firstName, lastName, position, access, boardMember, invited: 'active', mfa: true,
   email: `${firstName}.${lastName}@example.org.au`.toLowerCase(), ...extra,
 })
+// sample last sign-in times, a few days apart, so the access review has something to show
+const signedInDaysAgo = (days: number) => new Date(Date.now() - days * 86400000 - 3.5 * 3600000).toISOString()
 
 export const people: Person[] = [
-  P('p_chair', 'Margaret', 'Holloway', 'Chair', 'chair', true, { tenureStart: '2025-03-01', tenureEnd: '2028-02-28' }),
-  P('p_dep', 'Daniel', 'Okafor', 'Deputy Chair', 'director', true, { tenureStart: '2025-03-01', tenureEnd: '2027-01-20' }),
-  P('p_tre', 'Priya', 'Raman', 'Treasurer', 'director', true, { tenureStart: '2025-06-01', tenureEnd: '2028-05-31' }),
-  P('p_d1', 'Thomas', 'Nguyen', 'Director', 'director', true, { tenureStart: '2025-06-01', tenureEnd: '2028-05-31' }),
-  P('p_d2', 'Eleanor', 'Whitfield', 'Director', 'director', true, { tenureStart: '2026-02-01', tenureEnd: '2029-01-31' }),
+  P('p_chair', 'Margaret', 'Holloway', 'Chair', 'chair', true, { tenureStart: '2025-03-01', tenureEnd: '2028-02-28', lastSignIn: signedInDaysAgo(1) }),
+  P('p_dep', 'Daniel', 'Okafor', 'Deputy Chair', 'director', true, { tenureStart: '2025-03-01', tenureEnd: '2027-01-20', lastSignIn: signedInDaysAgo(3) }),
+  P('p_tre', 'Priya', 'Raman', 'Treasurer', 'director', true, { tenureStart: '2025-06-01', tenureEnd: '2028-05-31', lastSignIn: signedInDaysAgo(6) }),
+  P('p_d1', 'Thomas', 'Nguyen', 'Director', 'director', true, { tenureStart: '2025-06-01', tenureEnd: '2028-05-31', lastSignIn: signedInDaysAgo(12) }),
+  P('p_d2', 'Eleanor', 'Whitfield', 'Director', 'director', true, { tenureStart: '2026-02-01', tenureEnd: '2029-01-31', lastSignIn: signedInDaysAgo(25) }),
   P('p_d3', 'Hannah', 'Kowalski', 'Director', 'director', true, { tenureStart: '2026-02-01', tenureEnd: '2029-01-31', mfa: false, invited: 'invited' }),
-  P('p_sec', 'Grace', 'Fitzgerald', 'Company Secretary', 'secretary', false),
-  P('p_ceo', 'Alex', 'Morgan', 'Chief Executive Officer', 'administrator', false, { accountOwner: true }),
-  P('p_gm', 'Olivia', 'Chen', 'General Manager', 'senior_executive', false),
-  P('p_fin', 'Marcus', 'Bell', 'Finance Manager', 'guest', false),
+  P('p_sec', 'Grace', 'Fitzgerald', 'Company Secretary', 'secretary', false, { lastSignIn: signedInDaysAgo(2) }),
+  P('p_ceo', 'Alex', 'Morgan', 'Chief Executive Officer', 'administrator', false, { accountOwner: true, lastSignIn: signedInDaysAgo(0) }),
+  P('p_gm', 'Olivia', 'Chen', 'General Manager', 'senior_executive', false, { lastSignIn: signedInDaysAgo(4) }),
+  P('p_fin', 'Marcus', 'Bell', 'Finance Manager', 'guest', false, { lastSignIn: signedInDaysAgo(40) }),
 ]
 
 export const locations: Location[] = [

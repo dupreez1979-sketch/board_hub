@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Clock, FileText, GripVertical, Lightbulb, MessageSquare, Paperclip, Plus, Trash2, X } from 'lucide-react'
 import {
-  actionsForItem, can, closeVote, confirmMinutes, confirmable, findItem, findMeeting, isOverdue, log, mutate, newDoc, personName, publishAgenda, setStage, tally,
+  actionsForItem, can, canSeeFile, castMeetingBallot, closeVote, confirmMinutes, confirmable, findItem, findMeeting, isOverdue, log, mutate, newDoc, personName, publishAgenda, setStage, tally,
   toast, touchAgenda, useMe, useStore,
 } from '../store'
 import {
@@ -173,6 +173,7 @@ type UpM = (fn: (mm: Meeting) => void, note?: string) => void
 
 function ItemFields({ m, item, upI, num }: { m: Meeting; item: AgendaItem; upI: UpI; num: string }) {
   const s = useStore()
+  const me = useMe()
   const fileRef = useRef<HTMLInputElement>(null)
   const [gov, setGov] = useState(false)
   return (
@@ -207,7 +208,7 @@ function ItemFields({ m, item, upI, num }: { m: Meeting; item: AgendaItem; upI: 
       {gov && (
         <Modal title="Link a governance document" onClose={() => setGov(false)}>
           <div className="card flush" style={{ maxHeight: 340, overflowY: 'auto' }}>
-            {s.files.map(f => <div key={f.id} className="lrow click" onClick={() => { upI(it => { it.docs.push({ ...newDoc(f.name, 'governance', f.pages), size: f.size }) }); setGov(false) }}>
+            {s.files.filter(f => canSeeFile(s.folders, me, f)).map(f => <div key={f.id} className="lrow click" onClick={() => { upI(it => { it.docs.push({ ...newDoc(f.name, 'governance', f.pages), size: f.size }) }); setGov(false) }}>
               <FileText size={15} /><div className="grow"><b>{f.name}</b><div className="tiny muted">{s.folders.find(x => x.id === f.folderId)?.name ?? 'Documents'}</div></div></div>)}
           </div>
         </Modal>
@@ -462,10 +463,7 @@ function VoteRun({ m, item }: { m: Meeting; item: AgendaItem }) {
   const up = (fn: (it: AgendaItem) => void) => mutate(st => fn(findItem(findMeeting(st, m.id)!, item.id)!))
   const mine = v.ballots.find(b => b.person === me.id)
   const pending = v.voters.filter(p => !v.ballots.some(b => b.person === p))
-  const cast = (person: string, choice: Choice, comment: string) => {
-    up(it => { if (!it.vote!.ballots.some(b => b.person === person)) it.vote!.ballots.push({ person, choice, comment, at: nowISO(), enteredBy: person === me.id ? undefined : me.id }) })
-    log('Voting', person === me.id ? `Voted on ${item.title}` : `Entered a vote for ${personName(person)} on ${item.title}`)
-  }
+  const cast = (person: string, choice: Choice, comment: string) => castMeetingBallot(m.id, item.id, person, choice, comment, person === me.id ? undefined : me.id)
   return (
     <div className="card stack">
       <div className="spread"><h4>Vote</h4><Tag tone={v.status === 'open' ? 'blue' : v.status === 'closed' ? 'teal' : 'outline'}>{v.status === 'open' ? 'Voting in progress' : v.status === 'closed' ? 'Vote closed' : 'Not started'}</Tag></div>

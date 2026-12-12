@@ -296,3 +296,8 @@ kbd { border: 1px solid var(--edge); border-radius: 3px; padding: 0 5px; font-si
 .overlay-bar.light .iconbtn { color: var(--ink); }
 .overlay-bar.light .iconbtn.on { background: var(--ink); color: var(--paper); }
 .overlay-bar.light .iconbtn:hover { background: var(--cream-deep); }
+/* long names, emails and positions wrap instead of stretching tables and lists */
+.wrap-any { overflow-wrap: anywhere; min-width: 0; }
+.demo-bar select { max-width: 320px; text-overflow: ellipsis; }
+.lrow .title, .pcard .bold { overflow-wrap: anywhere; }
+.lrow .grow, .pcard .grow { min-width: 0; }

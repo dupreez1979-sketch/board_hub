@@ -146,8 +146,9 @@ export interface Interest {
 
 export interface Folder { id: string; parentId: string | null; name: string; boardOnly: boolean }
 
-export interface SignField { id: string; signer: string; type: 'signature' | 'date' | 'name'; x: number; y: number; value?: string }
-export interface SignRequest { status: 'pending' | 'complete'; fields: SignField[]; signers: string[]; signed: string[]; requestedBy: string; at: string }
+/** A field placed on a document for one signer. x, y, w and h are percentages of the page; page counts from 1. */
+export interface SignField { id: string; signer: string; type: 'signature' | 'date' | 'name'; x: number; y: number; page?: number; w?: number; h?: number; value?: string }
+export interface SignRequest { status: 'pending' | 'complete'; fields: SignField[]; signers: string[]; signed: string[]; requestedBy: string; at: string; remindedAt?: string; completedAt?: string }
 
 export interface FileDoc {
   id: string
@@ -157,7 +158,7 @@ export interface FileDoc {
   pages: number
   by: string
   at: string
-  versions: { at: string; by: string }[]
+  versions: { at: string; by: string; label?: string }[]
   sign?: SignRequest
 }
 
@@ -222,4 +223,4 @@ export interface Settings {
   requireMfa: boolean
 }
 
-export interface Signature { id: string; kind: 'draw' | 'type'; data: string }
+export interface Signature { id: string; kind: 'draw' | 'type' | 'image'; data: string }

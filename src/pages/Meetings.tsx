@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, CalendarPlus, ChevronDown, Copy, FileText, Lock, Plus, Send, Video } from 'lucide-react'
 import {
-  addMeeting, allActions, applyTemplate, blankAgenda, can, cloneAgenda, confirmable, log, mutate, publishAgenda, sendEmail, setStage, stepStage, toast, useMe, useStore, findMeeting,
+  addMeeting, allActions, applyTemplate, blankAgenda, can, canSeeMeeting, castMeetingBallot, cloneAgenda, confirmable, log, mutate, publishAgenda, sendEmail, setStage, stepStage, toast, useMe, useStore, findMeeting,
 } from '../store'
 import { STAGES, STAGE_LABEL, STAGE_TONE, docLabel, fmtDate, fmtDateTime, fmtDuration, fmtLongDate, fmtTime, fullName, isPast, schedule, stageIdx, toMins } from '../lib'
 import { TEMPLATES } from '../seed'
-import { Avatar, Check, Empty, Field, Menu, Modal, Page, PeoplePicker, PersonSelect, Tabs, Tag, confirmDialog, type MenuItem } from '../ui'
+import { Avatar, Check, Empty, Field, Menu, Modal, Page, PeoplePicker, PersonSelect, Prose, Tabs, Tag, confirmDialog, type MenuItem } from '../ui'
 import { MeetingRow } from './Dashboard'
-import type { Meeting } from '../types'
+import { BallotModal, Tally } from './AgendaEditor'
+import type { AgendaItem, Meeting } from '../types'
 
 // ---------- list ----------
 export function Meetings() {
@@ -17,7 +18,7 @@ export function Meetings() {
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming')
   const [group, setGroup] = useState('all')
   const [adding, setAdding] = useState(false)
-  const list = s.meetings.filter(m => (can(me, 'manage') || m.attendees.includes(me.id) || m.apologies.includes(me.id)) && (group === 'all' || (m.committeeId ?? 'board') === group))
+  const list = s.meetings.filter(m => canSeeMeeting(me, m) && (group === 'all' || (m.committeeId ?? 'board') === group))
   const upcoming = list.filter(m => !isPast(m)).sort((a, b) => a.date.localeCompare(b.date))
   const past = list.filter(isPast).sort((a, b) => b.date.localeCompare(a.date))
   const shown = tab === 'upcoming' ? upcoming : past
@@ -183,6 +184,7 @@ export function MeetingPage() {
   const [over, setOver] = useState('')
   useEffect(() => { if (m && !m.viewedBy.includes(me.id) && m.pack) mutate(st => { findMeeting(st, m.id)!.viewedBy.push(me.id) }) }, [m?.id, me.id])
   if (!m) return <Empty title="Meeting not found" action={<button className="btn small" onClick={() => nav('/meetings')}>Back to meetings</button>} />
+  if (!canSeeMeeting(me, m)) return <Navigate to="/meetings" replace />
   const manage = can(me, 'manage')
   const locked = m.stage === 'confirmed'
   const edit = manage && !locked
@@ -247,7 +249,7 @@ export function MeetingPage() {
       <div className="label" style={{ marginBottom: 8 }}>{kind === 'attendees' ? 'Attending' : 'Apologies'} ({m[kind].length})</div>
       {m[kind].map(pid => { const p = person(pid); return (
         <div key={pid} className="pcard" draggable={edit} onDragStart={e => e.dataTransfer.setData('text/plain', pid)}>
-          <Avatar id={pid} size="sm" /><div className="grow"><div className="bold small">{fullName(p)}</div><div className="tiny muted">{[p?.position, p?.boardMember && p.position !== 'Director' && p.access !== 'chair' ? 'Board member' : ''].filter(Boolean).join(', ')}</div></div>
+          <Avatar id={pid} size="sm" /><div className="grow"><div className="bold small">{fullName(p)}</div><div className="tiny muted">{[p?.position, p?.boardMember && !/board member/i.test(p.position) ? 'Board member' : ''].filter(Boolean).join(', ')}</div></div>
           {edit && <Menu items={[{ label: kind === 'attendees' ? 'Move to apologies' : 'Move to attending', onClick: () => move(pid, kind === 'attendees' ? 'apologies' : 'attendees') }, { label: 'Remove from meeting', danger: true, onClick: () => move(pid, 'remove') }]} />}
         </div>) })}
       {m[kind].length === 0 && <div className="small muted" style={{ padding: 8 }}>{kind === 'apologies' ? 'No apologies. Drag a person here to record one.' : 'Nobody yet.'}</div>}
@@ -314,6 +316,7 @@ export function MeetingPage() {
                 <div className="grow"><div className="small bold">{d.name}</div><div className="tiny muted">{d.size} · Uploaded by {fullName(person(d.by))} on {fmtDateTime(d.at)}</div></div></div>))}
             {si === 0 && <Empty title="No agenda yet">{manage ? 'Build the agenda to start adding papers.' : 'Papers appear here once the agenda is published.'}</Empty>}
           </div>
+          <MeetingVotes m={m} />
         </div>
         <div className="card flush">
           <div className="card-h"><h3>People</h3>{edit && <button className="btn ghost small flat" onClick={() => setDlg('addPeople')}><Plus size={14} />Add from people list</button>}</div>
@@ -351,16 +354,42 @@ export function MeetingPage() {
   )
 }
 
+// ---------- votes in a meeting ----------
+/** Meeting votes for the people who vote on them: the motion, the live tally, my vote and a way to cast it. */
+function MeetingVotes({ m }: { m: Meeting }) {
+  const me = useMe()
+  const [casting, setCasting] = useState<AgendaItem | null>(null)
+  const items = m.sections.flatMap(sec => sec.items).filter(it => it.vote && it.vote.status !== 'not_started' && it.vote.voters.includes(me.id))
+  if (!items.length) return null
+  return (
+    <div className="card flush">
+      <div className="card-h"><h3>Votes</h3></div>
+      {items.map(it => { const v = it.vote!, mine = v.ballots.find(b => b.person === me.id); return (
+        <div key={it.id} className="stack tight" style={{ padding: '14px 20px', borderTop: '1px solid var(--line)' }}>
+          <div className="spread"><b>{it.title}</b><Tag tone={v.status === 'open' ? 'blue' : 'teal'}>{v.status === 'open' ? 'Voting in progress' : 'Vote closed'}</Tag></div>
+          {v.motion && <Prose html={v.motion} />}
+          <Tally ballots={v.ballots} voters={v.voters} />
+          <div className="small"><b>My vote:</b> {mine ? `You ${mine.choice === 'support' ? 'supported' : mine.choice === 'oppose' ? 'opposed' : 'abstained'}.` : v.status === 'open' ? 'You have not voted yet.' : 'You did not vote.'}</div>
+          {v.status === 'open' && !mine && <div><button className="btn small" onClick={() => setCasting(it)}>Cast your vote</button></div>}
+        </div>) })}
+      {casting && <BallotModal title="Cast your vote" onCast={(p, c, t) => castMeetingBallot(m.id, casting.id, p, c, t)} onClose={() => setCasting(null)} />}
+    </div>
+  )
+}
+
 // ---------- email history ----------
 export function EmailHistory() {
   const { id } = useParams()
   const nav = useNavigate()
+  const me = useMe()
   const s = useStore()
   const m = s.meetings.find(x => x.id === id)
   const [type, setType] = useState('All')
   const all = s.emails.filter(e => e.meetingId === id)
   const list = all.filter(e => type === 'All' || e.type === type)
   const [sel, setSel] = useState(list[0]?.id)
+  // email history is an administration tool, like the More menu it is opened from
+  if (!can(me, 'manage')) return <Navigate to={m ? `/meetings/${m.id}` : '/meetings'} replace />
   const cur = list.find(e => e.id === sel) ?? list[0]
   const name = (pid: string) => (pid === 'system' ? 'Board Hub (automatic)' : fullName(s.people.find(p => p.id === pid)))
   return (

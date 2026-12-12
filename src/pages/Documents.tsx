@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, FileText, Folder as FolderIcon, Lock, Plus, X } from 'lucide-react'
-import { can, log, mutate, personName, sendEmail, toast, useMe, useStore } from '../store'
+import { can, canSeeFile, canSeeFolder, log, mutate, personName, sendEmail, toast, useMe, useStore } from '../store'
 import { docLabel, fmtDate, fmtDateTime, fullName, nowISO, schedule, stageIdx, todayISO, uid } from '../lib'
 import { Check, DateBlock, Empty, Field, Menu, Modal, Page, PeoplePicker, Tabs, Tag, confirmDialog } from '../ui'
 import type { FileDoc, SignField, Signature } from '../types'
@@ -21,13 +21,13 @@ export function Documents() {
   const [q, setQ] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const admin = can(me, 'admin')
-  const visible = (fid: string | null): boolean => { const f = s.folders.find(x => x.id === fid); return !f || ((!f.boardOnly || can(me, 'boardOnly')) && visible(f.parentId)) }
+  const visible = (fid: string | null) => canSeeFolder(s.folders, me, fid)
   const folders = s.folders.filter(f => f.parentId === cur && visible(f.id))
-  const files = s.files.filter(f => f.folderId === cur)
+  const files = s.files.filter(f => f.folderId === cur && canSeeFile(s.folders, me, f))
   if (sort === 'date') files.sort((a, b) => b.at.localeCompare(a.at))
   const crumbs: { id: string | null; name: string }[] = []
   for (let f = s.folders.find(x => x.id === cur); f; f = s.folders.find(x => x.id === f!.parentId)) crumbs.unshift({ id: f.id, name: f.name })
-  const copy = () => { navigator.clipboard?.writeText(location.href); toast('Link copied. Only people with access can open it.') }
+  const copy = (path = '/documents') => { navigator.clipboard?.writeText(location.origin + path); toast('Link copied. Only people with access can open it.') }
   const save = () => {
     if (!dlg) return
     if (dlg.t === 'folder') { mutate(st => { st.folders.push({ id: uid(), parentId: cur, name, boardOnly }) }); log('Documents', `Added folder ${name}`) }
@@ -55,7 +55,7 @@ export function Documents() {
               <FolderIcon size={20} fill="var(--yellow)" /><div className="grow title">{f.name}</div>
               {f.boardOnly && <Tag tone="violet"><Lock size={11} />Board only</Tag>}
               <span className="small muted">{s.files.filter(x => x.folderId === f.id).length} files</span>
-              <Menu items={[{ label: 'Open', onClick: () => setCur(f.id) }, { label: 'Copy link', onClick: copy }, ...(admin ? [{ label: 'Rename', onClick: () => { setName(f.name); setDlg({ t: 'rename', folderId: f.id }) } }, { label: 'Move to folder', onClick: () => { setDest(''); setDlg({ t: 'move', folderId: f.id }) } }, 'sep' as const, { label: 'Delete', danger: true, onClick: () => delFolder(f.id, f.name) }] : [])]} />
+              <Menu items={[{ label: 'Open', onClick: () => setCur(f.id) }, { label: 'Copy link', onClick: () => copy() }, ...(admin ? [{ label: 'Rename', onClick: () => { setName(f.name); setDlg({ t: 'rename', folderId: f.id }) } }, { label: 'Move to folder', onClick: () => { setDest(''); setDlg({ t: 'move', folderId: f.id }) } }, 'sep' as const, { label: 'Delete', danger: true, onClick: () => delFolder(f.id, f.name) }] : [])]} />
             </div>))}
           {files.map(f => (
             <div key={f.id} className="lrow">
@@ -63,7 +63,7 @@ export function Documents() {
               {f.sign?.status === 'complete' && <Tag tone="teal"><Lock size={11} />Signed</Tag>}
               {f.sign?.status === 'pending' && <Tag tone="yellow">Signatures {f.sign.signed.length} of {f.sign.signers.length}</Tag>}
               {f.sign?.status === 'pending' && f.sign.signers.includes(me.id) && !f.sign.signed.includes(me.id) && <button className="btn small" onClick={() => nav(`/documents/sign/${f.id}`)}>Sign</button>}
-              <Menu items={[{ label: 'Open', onClick: () => nav(`/documents/sign/${f.id}`) }, { label: 'Copy link', onClick: copy },
+              <Menu items={[{ label: 'Open', onClick: () => nav(`/documents/sign/${f.id}`) }, { label: 'Copy link', onClick: () => copy(`/documents/sign/${f.id}`) },
                 { label: 'Download', disabled: !s.settings.allowDownload, hint: 'Downloads are turned off', onClick: () => { toast(`${f.name} downloaded${s.settings.watermark ? `, watermarked for ${fullName(me)}` : ''}`); log('Documents', `Downloaded ${f.name}`) } },
                 { label: 'Versions', onClick: () => setDlg({ t: 'versions', file: f }) },
                 ...(admin ? [{ label: 'Upload new version', disabled: f.sign?.status === 'complete', hint: 'Signed documents are locked', onClick: () => { mutate(st => { const x = st.files.find(y => y.id === f.id)!; x.versions.push({ at: nowISO(), by: st.userId }); x.at = nowISO() }); toast('New version uploaded') } },
@@ -146,7 +146,8 @@ export function SignPage() {
   const [comment, setComment] = useState('')
   const [pad, setPad] = useState('')
   const [agree, setAgree] = useState(false)
-  if (!f) return <Navigate to="/documents" />
+  // board-only documents open only for people who can see board-only material, whatever link they followed
+  if (!f || !canSeeFile(s.folders, me, f)) return <Navigate to="/documents" replace />
   const admin = can(me, 'admin')
   const req = f.sign
   const setup = !req && admin
@@ -184,7 +185,7 @@ export function SignPage() {
       <div className={`reader ${setup || (req && admin) ? '' : 'no-outline'}`}>
         {setup && <div className="outline stack">
           <h3>Request signatures</h3>
-          <Field label="1. Select a signer"><select value={signer} onChange={e => setSigner(e.target.value)}><option value="">Choose a person</option>{s.people.filter(p => !p.removed).map(p => <option key={p.id} value={p.id}>{fullName(p)}</option>)}</select></Field>
+          <Field label="1. Select a signer"><select value={signer} onChange={e => setSigner(e.target.value)}><option value="">Choose a person</option>{s.people.filter(p => !p.removed && canSeeFile(s.folders, p, f)).map(p => <option key={p.id} value={p.id}>{fullName(p)}</option>)}</select></Field>
           <div className="field"><label>2. Choose a field</label><div className="chips">{(Object.keys(TYPE) as SignField['type'][]).map(t => <button key={t} className={`chip ${ftype === t ? 'on' : ''}`} onClick={() => setFtype(t)}>{TYPE[t]}</button>)}</div></div>
           <p className="small muted">3. Click on the page to place the field for that signer. Repeat for each signer.</p>
           {fields.length > 0 && <div className="stack tight">{fields.map(x => <div key={x.id} className="docrow"><span className="grow small">{TYPE[x.type]}: {personName(x.signer)}</span><button className="iconbtn" aria-label="Remove field" onClick={() => setFields(fields.filter(y => y.id !== x.id))}><X size={14} /></button></div>)}</div>}
@@ -214,7 +215,7 @@ export function SignPage() {
       {pad && <SignaturePad onClose={() => setPad('')} onSave={sig => { upF(pad, JSON.stringify(sig)); setPad('') }} />}
       {send && <Modal title="Send for signature" onClose={() => setSend(false)} footer={<><button className="btn ghost small" onClick={() => setSend(false)}>Back</button>
         <button className="btn small" onClick={() => { mutate(st => { st.files.find(x => x.id === f.id)!.sign = { status: 'pending', fields, signers, signed: [], requestedBy: me.id, at: nowISO() } }); sendEmail('Signature request', signers, comment || `${f.name} is ready for your signature.`); log('Signatures', `Requested signatures on ${f.name}`); nav('/documents') }}>Send</button></>}>
-        <Field label="Signers"><PeoplePicker value={signers} onChange={setSigners} /></Field>
+        <Field label="Signers"><PeoplePicker value={signers} onChange={setSigners} options={s.people.filter(p => !p.removed && canSeeFile(s.folders, p, f))} /></Field>
         <Field label="Comment (optional)" hint={`${comment.length} of 500 characters`}><textarea maxLength={500} value={comment} onChange={e => setComment(e.target.value)} /></Field>
         <div className="alert info small">Each signer gets a personal link and can sign only their own fields.</div>
       </Modal>}

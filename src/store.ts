@@ -27,12 +27,14 @@ export interface State {
   packPos: Record<string, number>
   signatures: Record<string, Signature[]>
   toast: { id: string; text: string } | null
+  /** People confirmed so far in an access review that has not been recorded yet. */
+  accessReview: string[]
 }
 
 const initial = (): State => structuredClone({
   signedIn: false, userId: 'p_ceo', people: seed.people, locations: seed.locations, meetings: seed.meetings, interests: seed.interests,
   folders: seed.folders, files: seed.files, resolutions: seed.resolutions, emails: seed.emails, audit: seed.audit, topics: seed.topics,
-  committees: seed.committees, settings: seed.settings, annotations: {}, packPos: {}, signatures: {}, toast: null,
+  committees: seed.committees, settings: seed.settings, annotations: {}, packPos: {}, signatures: {}, toast: null, accessReview: [],
 })
 
 export const useStore = create<State>()(persist(() => initial(), { name: 'board-hub-prototype-v1' }))
@@ -80,6 +82,27 @@ export const can = (p: Person | undefined, cap: Cap): boolean => {
 }
 export const canSeeMeeting = (p: Person, m: Meeting) =>
   can(p, 'manage') || ((m.attendees.includes(p.id) || m.apologies.includes(p.id)) && (m.stage !== 'none' && m.stage !== 'draft_agenda'))
+/** Minutes, and the decisions and actions recorded in them, are readable once minute taking starts. */
+export const canSeeMinutes = (p: Person, m: Meeting) => canSeeMeeting(p, m) && (can(p, 'manage') || STAGES.indexOf(m.stage) >= 3)
+/** A folder is hidden when it, or any folder above it, is board only and the person may not see board-only material. */
+export const canSeeFolder = (folders: Folder[], p: Person, fid: string | null, seen = new Set<string>()): boolean => {
+  const f = folders.find(x => x.id === fid)
+  if (!f) return true
+  if (seen.has(f.id)) return false // a broken folder loop is never shown
+  seen.add(f.id)
+  return (!f.boardOnly || can(p, 'boardOnly')) && canSeeFolder(folders, p, f.parentId, seen)
+}
+/** The folder and every folder inside it, at any depth. */
+export const folderBranch = (folders: Folder[], id: string): Set<string> => {
+  const out = new Set([id])
+  for (let grew = true; grew;) { grew = false; folders.forEach(f => { if (f.parentId && out.has(f.parentId) && !out.has(f.id)) { out.add(f.id); grew = true } }) }
+  return out
+}
+/** Signed documents are locked: they cannot be renamed, replaced or deleted. */
+export const isLocked = (f: FileDoc) => f.sign?.status === 'complete'
+export const canSeeFile = (folders: Folder[], p: Person, f: FileDoc) => canSeeFolder(folders, p, f.folderId)
+/** Circular resolutions and reports are for the people they were sent to and for the people who run them. */
+export const canSeeResolution = (p: Person, r: Resolution) => can(p, 'manage') || (r.status !== 'draft' && r.voters.includes(p.id))
 
 // ---------- derived lists ----------
 export interface ActionRow { meeting: Meeting; item: AgendaItem; minute: Minute; num: string }
@@ -88,6 +111,8 @@ export const allActions = (s: State): ActionRow[] =>
     const sch = schedule(meeting).map
     return meeting.sections.flatMap(sec => sec.items.flatMap(item => item.minutes.filter(m => m.kind === 'action').map(minute => ({ meeting, item, minute, num: sch[item.id].num }))))
   })
+/** Actions a person may see: their own, and those in minutes they can read. */
+export const visibleActions = (s: State, p: Person) => allActions(s).filter(a => a.minute.owners?.includes(p.id) || canSeeMinutes(p, a.meeting))
 export const isOverdue = (m: Minute) => !!m.dueDate && m.dueDate < todayISO() && !['done', 'cancelled'].includes(m.status ?? '')
 
 export interface DecisionRow { id: string; type: 'Meeting' | 'Circular resolution'; title: string; date: string; outcome: Outcome; meetingId?: string; itemId?: string; resolutionId?: string; body: string }
@@ -97,6 +122,12 @@ export const allDecisions = (s: State): DecisionRow[] => [
   ...s.resolutions.filter(r => r.kind === 'resolution' && r.status === 'closed' && r.outcome === 'approved').map(r =>
     ({ id: r.id, type: 'Circular resolution' as const, title: r.title, date: r.decisionDate ?? r.closes.slice(0, 10), outcome: r.outcome, resolutionId: r.id, body: r.motion })),
 ].sort((a, b) => b.date.localeCompare(a.date))
+/** Decisions a person may see: from minutes they can read and resolutions sent to them. */
+export const visibleDecisions = (s: State, p: Person) => allDecisions(s).filter(d => {
+  if (d.resolutionId) { const r = s.resolutions.find(x => x.id === d.resolutionId); return !!r && canSeeResolution(p, r) }
+  const m = findMeeting(s, d.meetingId)
+  return !!m && canSeeMinutes(p, m)
+})
 
 /** Earlier meetings whose minutes are in review and can be put up for confirmation. */
 export const confirmable = (s: State, m: Meeting) => s.meetings.filter(x => x.id !== m.id && x.stage === 'review' && x.date <= m.date)
@@ -261,6 +292,75 @@ export function castResolutionBallot(id: string, person: string, choice: Choice,
     if (r.voters.every(v => r.ballots.some(b => b.person === v))) evaluateResolution(r, s.settings)
   })
   log('Voting', `${enteredBy ? `Entered a vote for ${personName(person)}` : 'Voted'} on circular resolution: ${get().resolutions.find(x => x.id === id)!.title}`)
+}
+
+export function castMeetingBallot(meetingId: string, itemId: string, person: string, choice: Choice, comment: string, enteredBy?: string) {
+  let cast = false
+  mutate(s => {
+    const v = findItem(findMeeting(s, meetingId)!, itemId)?.vote
+    if (!v || v.status !== 'open' || !v.voters.includes(person) || v.ballots.some(b => b.person === person)) return
+    v.ballots.push({ person, choice, comment, at: nowISO(), enteredBy })
+    cast = true
+  })
+  if (!cast) return
+  const title = findItem(findMeeting(get(), meetingId)!, itemId)!.title
+  log('Voting', enteredBy ? `Entered a vote for ${personName(person)} on ${title}` : `Voted on ${title}`)
+}
+
+/** Meeting votes that are open now and still waiting for this person's vote. */
+export const openMeetingVotes = (s: State, p: Person) =>
+  s.meetings.filter(m => canSeeMeeting(p, m)).flatMap(meeting => meeting.sections.flatMap(sec => sec.items
+    .filter(it => it.vote?.status === 'open' && it.vote.voters.includes(p.id) && !it.vote.ballots.some(b => b.person === p.id))
+    .map(item => ({ meeting, item }))))
+
+// ---------- people ----------
+const openResolution = (r: Resolution) => r.status === 'discussion' || r.status === 'voting'
+/** Open circular resolutions and meeting votes where this person is a voter. */
+export const openVotesFor = (s: State, id: string) => ({
+  resolutions: s.resolutions.filter(r => r.kind === 'resolution' && openResolution(r) && r.voters.includes(id)),
+  items: s.meetings.flatMap(m => m.sections.flatMap(sec => sec.items.filter(it => it.vote && it.vote.status !== 'closed' && it.vote.voters.includes(id)))),
+})
+/**
+ * Take a person off every open vote. A vote they have already cast is kept unless withdraw is set
+ * (used when board membership, and with it the right to vote, is taken away).
+ */
+function dropFromOpenVotes(s: State, id: string, withdraw: boolean) {
+  s.resolutions.filter(r => r.kind === 'resolution' && openResolution(r) && r.voters.includes(id)).forEach(r => {
+    const voted = r.ballots.some(b => b.person === id)
+    if (voted && !withdraw) return
+    r.voters = r.voters.filter(v => v !== id)
+    r.ballots = r.ballots.filter(b => b.person !== id)
+    if (r.status === 'voting' && r.voters.length && r.voters.every(v => r.ballots.some(b => b.person === v))) evaluateResolution(r, s.settings)
+  })
+  s.meetings.forEach(m => m.sections.forEach(sec => sec.items.forEach(it => {
+    const v = it.vote
+    if (!v || v.status === 'closed' || !v.voters.includes(id)) return
+    if (v.ballots.some(b => b.person === id) && !withdraw) return
+    v.voters = v.voters.filter(x => x !== id)
+    v.ballots = v.ballots.filter(b => b.person !== id)
+  })))
+}
+
+/** End a person's access. Interests are closed and kept; they come off upcoming meetings, open votes and committees. */
+export function removePerson(id: string) {
+  const name = personName(id)
+  mutate(s => {
+    const p = s.people.find(x => x.id === id)!
+    p.removed = true
+    s.interests.forEach(i => { if (i.personId === id && !i.closed) i.closed = todayISO() })
+    s.meetings.filter(m => m.date >= todayISO() && STAGES.indexOf(m.stage) < 3).forEach(m => {
+      m.attendees = m.attendees.filter(x => x !== id)
+      m.apologies = m.apologies.filter(x => x !== id)
+    })
+    dropFromOpenVotes(s, id, false)
+    s.committees.forEach(c => { c.members = c.members.filter(x => x !== id); if (c.chair === id) c.chair = undefined })
+  })
+  log('People', `Removed access for ${name}. Their interests were closed, and they were taken off upcoming meetings, open votes they had not cast and committees.`, id)
+}
+
+/** Take away voting rights on open votes, including any vote already cast. Used when board membership ends. */
+export function withdrawVotingRights(id: string) {
+  mutate(s => dropFromOpenVotes(s, id, true))
 }
 
 // ---------- email (simulated) ----------

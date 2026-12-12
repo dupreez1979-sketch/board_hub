@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Download } from 'lucide-react'
-import { allActions, allDecisions, can, findItem, findMeeting, isOverdue, log, mutate, personName, toast, useMe, useStore, type ActionRow } from '../store'
+import { can, visibleActions, visibleDecisions, findItem, findMeeting, isOverdue, log, mutate, personName, toast, useMe, useStore, type ActionRow } from '../store'
 import { OUTCOME_LABEL, OUTCOME_TONE, STATUS_LABEL, ago, fmtDate, nowISO, stripHtml, todayISO, uid } from '../lib'
 import { Avatar, Empty, Field, Menu, Modal, Page, PeoplePicker, PersonSelect, Prose, RichText, Tabs, Tag } from '../ui'
 import type { ActionStatus, Minute } from '../types'
@@ -22,7 +22,7 @@ export function Actions() {
   const [dlg, setDlg] = useState<null | { a: ActionRow; mode: 'update' | 'edit' | 'updates' }>(null)
   const [text, setText] = useState('')
   const [draft, setDraft] = useState<Minute | null>(null)
-  const all = allActions(s).filter(a => !owner || a.minute.owners?.includes(owner))
+  const all = visibleActions(s, me).filter(a => !owner || a.minute.owners?.includes(owner))
   const bucket = (m: Minute) => (m.status === 'done' ? 'done' : m.status === 'cancelled' ? 'cancelled' : 'current')
   const rows = all.filter(a => bucket(a.minute) === tab).sort((a, b) => (a.minute.dueDate ?? '').localeCompare(b.minute.dueDate ?? ''))
   const up = (a: ActionRow, fn: (m: Minute) => void) => mutate(st => { const mi = findItem(findMeeting(st, a.meeting.id)!, a.item.id)!.minutes.find(x => x.id === a.minute.id)!; fn(mi) })
@@ -66,7 +66,7 @@ export function Actions() {
       {dlg?.mode === 'updates' && <Modal title="Updates" onClose={() => setDlg(null)}>
         <div className="thread">{[...(dlg.a.minute.updates ?? [])].reverse().map(u => <div key={u.id} className="c"><Avatar id={u.by} size="sm" /><div><b>{personName(u.by)}</b> <span className="tiny muted">{ago(u.at)}</span><div>{u.text}</div></div></div>)}</div></Modal>}
       {dlg?.mode === 'edit' && draft && <Modal title="Edit action" onClose={() => setDlg(null)} footer={<><button className="btn ghost small" onClick={() => setDlg(null)}>Cancel</button>
-        <button className="btn small" onClick={() => { up(dlg.a, m => Object.assign(m, draft)); setDlg(null) }}>Save</button></>}>
+        <button className="btn small" disabled={!draft.title.trim()} onClick={() => { up(dlg.a, m => Object.assign(m, draft)); log('Actions', `Edited action "${draft.title}"${draft.title !== dlg.a.minute.title ? ` (was "${dlg.a.minute.title}")` : ''}`); setDlg(null) }}>Save</button></>}>
         <Field label="Title"><input type="text" value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })} /></Field>
         <Field label="Due date"><input type="date" value={draft.dueDate} onChange={e => setDraft({ ...draft, dueDate: e.target.value })} /></Field>
         <Field label="Owners"><PeoplePicker value={draft.owners ?? []} onChange={v => setDraft({ ...draft, owners: v })} /></Field>
@@ -77,13 +77,14 @@ export function Actions() {
 
 export function Decisions() {
   const s = useStore()
+  const me = useMe()
   const nav = useNavigate()
   const sixAgo = new Date(Date.now() - 183 * 86400000).toISOString().slice(0, 10)
   const [from, setFrom] = useState(sixAgo)
   const [to, setTo] = useState('')
   const [type, setType] = useState('')
   const [q, setQ] = useState('')
-  const rows = allDecisions(s).filter(d => (!from || d.date >= from) && (!to || d.date <= to) && (!type || d.type === type) && (d.title + stripHtml(d.body)).toLowerCase().includes(q.toLowerCase()))
+  const rows = visibleDecisions(s, me).filter(d => (!from || d.date >= from) && (!to || d.date <= to) && (!type || d.type === type) && (d.title + stripHtml(d.body)).toLowerCase().includes(q.toLowerCase()))
   const open = (d: (typeof rows)[0]) => nav(d.resolutionId ? `/between/${d.resolutionId}` : `/meetings/${d.meetingId}/view/minutes`)
   return (
     <Page title="Decisions" accent="register" sub="Approved decisions from meetings and circular resolutions. The register is built from the minutes and cannot be edited directly."
