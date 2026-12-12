@@ -4,7 +4,7 @@ import {
   CalendarDays, CheckSquare, ClipboardList, FileText, FolderOpen, Gavel, LayoutDashboard, Mail, Scale, Search, Settings as Cog, ShieldCheck,
   Users, UsersRound, CalendarRange, ChevronDown,
 } from 'lucide-react'
-import { allActions, allDecisions, can, canSeeMeeting, isOverdue, mutate, resetDemo, useMe, useStore } from './store'
+import { allActions, allDecisions, can, canSeeMeeting, isOverdue, mutate, useMe, useStore } from './store'
 import { ACCESS_LABEL, fmtDate, fullName, stripHtml } from './lib'
 import { Avatar, ConfirmHost, Menu, Modal, Shape, Tag, Toast } from './ui'
 import Dashboard from './pages/Dashboard'
@@ -16,6 +16,9 @@ import { Between, BetweenDetail } from './pages/Between'
 import { Documents, SignPage } from './pages/Documents'
 import { People, Interests, Committees } from './pages/People'
 import { WorkPlan, SettingsPage, AuditLog } from './pages/Admin'
+// Fund module: shell, module guard, switcher and demo bar live in src/fund
+import FundShell from './fund/FundShell'
+import { DemoBar, ModuleSwitcher, RequireModule } from './fund/modules'
 
 function SignIn() {
   const [step, setStep] = useState<'password' | 'mfa'>('password')
@@ -123,6 +126,7 @@ function Shell() {
         <div className="side-brand">
           <img src="/logos/initiative-cream.png" alt="National Children's Theatre Initiative" />
           <div className="app">Board Hub</div>
+          <ModuleSwitcher />{/* Fund module: Board / Fund switcher for people with both */}
         </div>
         <nav className="nav" aria-label="Main">
           <L to="/" icon={LayoutDashboard} end badge={toSign}>Dashboard</L>
@@ -141,15 +145,8 @@ function Shell() {
         <div className="side-foot">Theatre for Every Child.</div>
       </aside>
       <div className="mainwrap">
-        <div className="demo-bar">
-          <span>Prototype with sample data.</span>
-          <span className="row" style={{ gap: 6 }}>Viewing as
-            <select value={me.id} onChange={e => { mutate(st => { st.userId = e.target.value }); nav('/') }} style={{ width: 'auto', padding: '2px 6px', fontSize: 12, fontWeight: 600 }} aria-label="View as another person">
-              {s.people.filter(p => !p.removed).map(p => <option key={p.id} value={p.id}>{fullName(p)} ({ACCESS_LABEL[p.access]}{p.boardMember && p.access !== 'director' && p.access !== 'chair' ? ', board member' : ''})</option>)}
-            </select>
-          </span>
-          <button className="link tiny right" onClick={() => { resetDemo(); nav('/') }}>Reset sample data</button>
-        </div>
+        {/* Fund module: shared demo bar with the Fund people in the "Viewing as" picker */}
+        <DemoBar />
         <header className="topbar">
           <button className="searchbtn" onClick={() => setSearch(true)}><Search size={15} />Search <span className="right"><kbd>Ctrl</kbd> <kbd>K</kbd></span></button>
           <div className="right" />
@@ -191,7 +188,13 @@ export default function App() {
   const signedIn = useStore(s => s.signedIn)
   return (
     <BrowserRouter>
-      {signedIn ? <Shell /> : <SignIn />}
+      {signedIn ? (
+        // Fund module: each shell is guarded by its module. Fund-only people typing a board URL land on /fund; directors typing /fund land on the board.
+        <Routes>
+          <Route path="/fund/*" element={<RequireModule module="fund"><FundShell /></RequireModule>} />
+          <Route path="*" element={<RequireModule module="board"><Shell /></RequireModule>} />
+        </Routes>
+      ) : <SignIn />}
       <ConfirmHost />
       <Toast />
     </BrowserRouter>

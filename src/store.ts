@@ -40,7 +40,9 @@ export const useStore = create<State>()(persist(() => initial(), { name: 'board-
 /** Apply a change to the store. All writes go through here. */
 export const mutate = (fn: (s: State) => void) => useStore.setState(produce(fn) as (s: State) => State)
 export const get = () => useStore.getState()
-export const resetDemo = () => { useStore.setState({ ...initial(), signedIn: true }); ensurePacks() }
+// Fund module addition: other modules (src/fund/store.ts) register their own sample data reset here.
+export const resetHooks: (() => void)[] = []
+export const resetDemo = () => { useStore.setState({ ...initial(), signedIn: true }); ensurePacks(); resetHooks.forEach(f => f()) }
 // sample meetings that are already published get their pack built on first load
 function ensurePacks() {
   mutate(s => s.meetings.forEach(m => { if (!m.pack && STAGES.indexOf(m.stage) >= 2) { m.pack = buildPack(m); m.pack.generatedAt = `${m.date}T09:00:00` } }))
