@@ -22,3 +22,13 @@ npm run dev
 - `docs/security-plan.md` is the security plan for the real build (Supabase, Netlify, Australian Privacy Act, ACNC Governance Standards).
 
 The brand display font is licensed and is not stored in this repository. Place `CharlieKingdom.woff` in `public/fonts/` locally.
+
+## Design approach
+
+Board Hub uses a quiet, working version of the Initiative brand, agreed after reviewing the first prototype.
+
+- The brand shows in the navy sidebar, the logo, the sign-in screen and the board pack cover. The display font (Charlie Kingdom) is used only there.
+- Working screens use Inter in sentence case, a white surface, thin borders and no offset shadows.
+- Pink is reserved for the one main action on a page and the current page marker.
+- Status colours have one meaning each: red is a problem, amber is draft or waiting, green is done, blue is in progress.
+- Text on colour must meet the 4.5 to 1 contrast standard.
