@@ -23,10 +23,10 @@ The plan covers the web application, the database, file storage, authentication,
 | Front end | React, Vite and TypeScript | Static files only. Holds no secrets. |
 | Hosting | Netlify | HTTPS only, security headers, preview deploys for review |
 | Database | Supabase Postgres (Sydney region) | Row Level Security on every table |
-| Authentication | Supabase Auth | Invite only, mandatory MFA |
+| Authentication | Supabase Auth (Pro plan) | Invite only, mandatory MFA by authenticator app or SMS code. Full detail in `docs/auth-plan.md` |
 | File storage | Supabase Storage (private buckets) | Access through short-lived signed links only |
 | Server logic | Supabase Edge Functions or Netlify Functions | The only place privileged keys are used |
-| Email | Resend | Sent only from server functions. Messages carry a prompt to sign in, never governance content |
+| Email | Resend, from `childrenstheatre.com.au` (subdomain to be set) | Sent only from server functions. Messages carry a prompt to sign in, never governance content |
 | Source code | GitHub (private repository) | Branch protection, dependency alerts |
 
 ## 3. Key assumptions

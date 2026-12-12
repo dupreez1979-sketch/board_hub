@@ -1,6 +1,6 @@
 # Board Hub: authentication, account and user management plan
 
-Status: draft for review, 12 December 2026
+Status: draft for review, updated 12 December 2026 (Pro plan, app and SMS, email domain decided)
 Owner: National Children's Theatre Initiative
 Related: `docs/security-plan.md` (overall security plan)
 
@@ -27,16 +27,17 @@ Board Hub uses Supabase Auth for identity, Supabase Postgres with Row Level Secu
 
 | # | Decision | Recommendation | Why it matters |
 |---|---|---|---|
-| D1 | Supabase plan | **Pro plan** (paid, monthly) | Needed for inactivity timeout, maximum session length, blocking leaked passwords, daily backups and no project pausing. The free plan cannot meet the security plan. |
-| D2 | Account lockout after repeated wrong passwords or codes | **Build our own** sign-in check (section 6.3) rather than upgrade to the Team plan | Supabase's built-in lockout hooks are only on the Team and Enterprise plans, which cost far more. Rate limits and CAPTCHA exist on Pro. |
+| D1 | Supabase plan | **Decided: Pro plan.** Not Team. | Needed for inactivity timeout, maximum session length, blocking leaked passwords, daily backups and no project pausing. |
+| D2 | Account lockout after repeated wrong passwords or codes | **Decided: build our own** sign-in check (section 6.3) | Supabase's built-in lockout hooks are only on the Team and Enterprise plans. Rate limits and CAPTCHA exist on Pro. |
 | D3 | Recovery when a director loses their phone | **Recovery codes we build ourselves**, plus administrator-assisted reset with an identity check | Supabase's own recovery codes are marked experimental. |
-| D4 | Second factor types | **Authenticator app only** at launch. No SMS. | SMS codes can be stolen through SIM swap, and cost money per message. Passkeys can be added later if Supabase supports them as a factor. |
+| D4 | Second factor types | **Decided: authenticator app and SMS code**, as set out in section 8.0. The app is recommended; SMS is offered for people who cannot or prefer not to use an app, and as a backup. | Supabase supports both on Pro. SMS needs the Advanced MFA Phone add-on (US$75 a month for the project, not covered by the spend cap) plus per-message charges from the SMS provider. SMS is weaker than an app because a phone number can be stolen through a SIM swap, so section 8.0 adds protections. |
 | D5 | Who can change a director's email address | **The director, confirmed from both old and new addresses**, with administrators notified. Administrators can also change it after an identity check. | Directors use personal email, which changes more often than work email. |
 | D6 | Inactivity timeout | **30 minutes**, with a warning at 25 | Matches the prototype setting. Can be changed in Settings. |
 | D7 | Maximum session length | **12 hours**, then sign in again | Stops a session on a forgotten laptop lasting for days. |
 | D8 | Guest access | **Expires automatically** on a date the administrator sets (default: 7 days after the meeting) | Guests attend one meeting and should not keep access. |
 | D9 | Account owners | **The Chair and the Company Secretary** | Two owners so one person leaving or losing access never locks the board out. |
-| D10 | Email domain for sign-in emails | To be confirmed (for example `board.` on the Initiative's domain) | Must be verified in Resend with SPF, DKIM and DMARC. |
+| D10 | Email domain for sign-in emails | **Decided: `childrenstheatre.com.au`.** Recommend sending from a subdomain such as `board.childrenstheatre.com.au` (for example `noreply@board.childrenstheatre.com.au`) | Must be verified in Resend with SPF, DKIM and DMARC. A subdomain keeps Board Hub's sending reputation separate from the Initiative's everyday email, and setting it up does not touch existing mail settings. |
+| D11 | SMS provider | **Twilio**, using a registered sender name of "BoardHub" or the Initiative's name | Supabase connects directly to Twilio, MessageBird, Vonage and Textlocal. Australian rules on SMS sender names are tightening, so the sender name should be registered through the provider. Confirm the account owner and billing contact. |
 
 ---
 
@@ -90,7 +91,10 @@ Separation of duties:
 ### 5.2 New person side
 1. Email: "You have been invited to Board Hub for the National Children's Theatre Initiative." The button opens a Board Hub page with a **Continue** button (not a direct one-click link, because some email security scanners open links automatically and would use up the one-time link).
 2. **Create your password.** Minimum 12 characters, checked against known leaked passwords. A strength hint and "show password" toggle. Passphrases are encouraged.
-3. **Set up two-step verification.** Explains in one sentence why. Shows a QR code and the setup key as text (for people adding it on the same phone). Suggests common authenticator apps without endorsing one. The person enters a 6-digit code to confirm.
+3. **Set up two-step verification.** Explains in one sentence why, then offers two choices: **Authenticator app (recommended)** or **Text message to my mobile**.
+   - App: shows a QR code and the setup key as text (for people adding it on the same phone), suggests common authenticator apps without endorsing one, and the person enters a 6-digit code to confirm.
+   - Text message: the person enters their Australian mobile number, receives a 6-digit code, and enters it to confirm.
+   - After either, the person is offered the other as a backup ("Add a backup method"). Skipping is allowed, but recovery codes in step 4 are then essential.
 4. **Save your recovery codes.** Ten single-use codes. Download, print or copy. The person must tick "I have saved these somewhere safe" to continue.
 5. **Confidentiality acknowledgement.** A short statement that board papers are confidential, must not be forwarded, and that downloads are watermarked and logged. The person agrees. The date is stored (useful for the ACNC governance standards and the board's own records).
 6. Check their details (name, position, mobile number for identity checks) and land on the Dashboard.
@@ -109,8 +113,8 @@ If they stop part way, the next sign-in takes them back to the step they reached
 
 ### 6.1 Normal sign-in
 1. Email and password. Turnstile CAPTCHA (invisible unless suspicious).
-2. Six-digit code from the authenticator app. "Use a recovery code instead" link.
-3. If the person has two authenticators, they choose which.
+2. Six-digit code from the authenticator app, or "Text me a code" for people with SMS set up. "Use a recovery code instead" link.
+3. If the person has more than one method, the last one they used is offered first, with "Use another method".
 4. Land where they were going (a link from an email takes them to that meeting after sign-in).
 
 ### 6.2 Messages
@@ -141,14 +145,35 @@ When someone signs in from a browser not seen before, they get an email: "New si
 
 ## 8. Two-step verification
 
+### 8.0 Methods: authenticator app and SMS
+Each person can have an authenticator app, an SMS mobile number, or both. Supabase allows up to 10 methods per person.
+
+| | Authenticator app | SMS code |
+|---|---|---|
+| Recommended for | Everyone who can | People who cannot or prefer not to install an app, and as a backup |
+| Works without mobile signal | Yes | No |
+| Risk | Low | A stolen phone number (SIM swap) could receive the codes |
+| Cost | None | Supabase add-on plus a small charge per text |
+
+Protections for SMS:
+- Codes expire after 5 minutes and a new one can be requested once a minute. A person can request at most 10 texts an hour.
+- **Changing or adding a mobile number** for SMS codes needs a fresh code from an existing method (or an administrator identity check), and the person is emailed at once: "The mobile number for your Board Hub sign-in codes was changed."
+- Only Australian mobile numbers at launch, to limit cost and fraud. Others can be enabled by an administrator.
+- Sensitive actions (section 9) accept either method, but the security history shows which method was used.
+- If an administrator chooses, SMS can be limited to a backup method for administrator, Chair and Company Secretary accounts, so those accounts must use an app. Recommended.
+
 ### 8.1 Managing your own
-My account, Security shows each authenticator with its name and date added. Options:
-- **Add a second authenticator** (recommended, for example a password manager as well as a phone). Supabase allows up to 10.
+My account, Security shows each method (authenticator apps and SMS numbers, shown as the last three digits only) with its name and date added. Options:
+- **Add a backup method**: a second app (for example a password manager) or an SMS number.
+- **Change mobile number** for SMS codes (protected as in section 8.0).
 - **Rename** an authenticator.
 - **Remove** an authenticator: requires a fresh code. The last one cannot be removed, only replaced (add the new one first).
 - **Generate new recovery codes**: requires a fresh code. Old codes stop working at once.
 
 Supabase ends all other sessions when a new authenticator is verified, which is the safe behaviour we want.
+
+### 8.2a Lost authenticator app, has SMS set up
+The person signs in with an SMS code instead, then removes the lost app and sets up a new one from My account. The account owners are not notified (this is normal use), but the person is emailed and it is logged.
 
 ### 8.2 Lost phone, has recovery codes
 1. Sign in with email and password, choose "Use a recovery code instead", enter one code.
@@ -260,7 +285,7 @@ All sign-in emails go through Resend from a verified Initiative domain (D10), us
 - Every email says who it is from, why it was sent, and what to do if it was unexpected.
 
 Account emails needed:
-Invitation; invitation reminder; welcome (after set-up); password reset; password changed; email change confirmation (old and new address); email changed; two-step verification added, removed or reset; recovery codes used; recovery codes regenerated; new device sign-in; account locked; account unlocked; access level changed; access suspended; access restored; access removed; guest access ending soon; reset request awaiting your approval (senior accounts).
+Invitation; invitation reminder; welcome (after set-up); SMS mobile number added or changed; password reset; password changed; email change confirmation (old and new address); email changed; two-step verification added, removed or reset; recovery codes used; recovery codes regenerated; new device sign-in; account locked; account unlocked; access level changed; access suspended; access restored; access removed; guest access ending soon; reset request awaiting your approval (senior accounts).
 
 ---
 
@@ -283,6 +308,7 @@ The audit log page gets a "Security" filter, and each person's record shows thei
 | `committee_members` | Committee membership |
 | `invitations` | Sent date, expiry, sent by, status, delivery result |
 | `recovery_codes` | One-way hashes of each person's codes, used date |
+| (Supabase) `auth.mfa_factors` | Each person's authenticator apps and SMS numbers, managed by Supabase |
 | `sign_in_attempts` | Failure counts for lockout (short retention) |
 | `reset_requests` | "I cannot use my authenticator" requests, identity check notes, approver |
 | `security_events` | Permanent account event log (section 14) |
@@ -345,7 +371,7 @@ Before launch, each of these is tested in the prototype (flow and wording) and t
 **Accounts**
 - Invitation: accept, expired link, reused link, already active, bounced email, stopping half way and resuming.
 - Password: reset for real and unknown addresses (same response), expired and reused links, weak and leaked passwords, change password ends other sessions.
-- Two-step: set up, add second, remove (not the last), lost phone with recovery code, lost phone without, senior account reset needs second approver, reset ends sessions.
+- Two-step: set up with app, set up with SMS, add the other as backup, sign in with each, SMS code expiry and resend limits, change mobile number needs a fresh code and sends an email, remove (not the last), lost phone with recovery code, lost phone without, senior account reset needs second approver, reset ends sessions.
 - Lockout after 5 failures, unlock by administrator, notification sent.
 - Email change confirmed at both addresses, cancelled half way.
 - Inactivity warning and sign-out; maximum session length; shared computer mode.
@@ -364,7 +390,7 @@ Before launch, each of these is tested in the prototype (flow and wording) and t
 
 ## 19. Build order
 
-1. **Build spike** (small test project): prove the three **Verify in build spike** items, the Send Email hook with Resend, and the `aal2` restrictive policy on tables and storage.
+1. **Build spike** (small test project on Pro): prove the three **Verify in build spike** items, SMS codes through Twilio to an Australian mobile, the Send Email hook with Resend, and the `aal2` restrictive policy on tables and storage.
 2. Database tables, Row Level Security and the restrictive two-step policy, with automated tests.
 3. Invitation and first sign-in flow.
 4. Sign-in, lockout, forgot and change password.
