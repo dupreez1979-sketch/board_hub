@@ -26,6 +26,7 @@ The plan covers the web application, the database, file storage, authentication,
 | Authentication | Supabase Auth | Invite only, mandatory MFA |
 | File storage | Supabase Storage (private buckets) | Access through short-lived signed links only |
 | Server logic | Supabase Edge Functions or Netlify Functions | The only place privileged keys are used |
+| Email | Resend | Sent only from server functions. Messages carry a prompt to sign in, never governance content |
 | Source code | GitHub (private repository) | Branch protection, dependency alerts |
 
 ## 3. Key assumptions
@@ -90,6 +91,7 @@ These come from decisions already made and shape the controls below.
 - The Supabase **service role key** is never placed in front end code or GitHub. It is used only in server functions.
 - The browser only receives the **publishable key**, which can do nothing that RLS does not allow.
 - All secrets are stored in Netlify and Supabase environment settings.
+- The **Resend API key** is held the same way and used only in server functions. Email is sent from a verified Initiative domain with SPF, DKIM and DMARC set up, so directors can trust that a message is genuine.
 - **Security headers** on Netlify: Content Security Policy, HSTS, X-Frame-Options (deny), X-Content-Type-Options, Referrer-Policy and Permissions-Policy.
 - **GitHub:** private repository, protected main branch, changes go through pull requests, Dependabot alerts enabled, secret scanning enabled.
 - **Admin accounts** on GitHub, Netlify and Supabase all require MFA and are limited to named people.
@@ -111,7 +113,7 @@ The Initiative may fall under the small business exemption depending on annual t
 | APP 3: Collection | Only information needed for governance is collected. |
 | APP 5: Notification | Directors see a collection notice when they first sign in. |
 | APP 6: Use and disclosure | Information is used only for the Initiative's governance purposes. |
-| APP 8: Cross-border disclosure | Supabase is hosted in the Sydney region. Netlify serves only the application code, not governance data. Any overseas processing by providers (for example authentication emails) will be recorded and assessed. |
+| APP 8: Cross-border disclosure | Supabase is hosted in the Sydney region. Netlify serves only the application code, not governance data. Email is sent through Resend, which processes recipient names and addresses overseas. This is limited to contact details and a sign-in prompt, and will be recorded and assessed along with any other overseas processing by providers. |
 | APP 10 and 13: Quality and correction | Directors can view and update their own profile information. |
 | APP 11: Security and destruction | The controls in this plan. Personal information is de-identified or destroyed when no longer needed, subject to the retention rules in section 10. |
 | APP 12: Access | Directors can view and export their own personal information. |
