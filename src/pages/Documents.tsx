@@ -121,7 +121,7 @@ function SignaturePad({ onSave, onClose }: { onSave: (sig: Signature) => void; o
       <div className="chips">{saved.length > 0 && <button className={`chip ${mode === 'saved' ? 'on' : ''}`} onClick={() => setMode('saved')}>Saved</button>}
         <button className={`chip ${mode === 'draw' ? 'on' : ''}`} onClick={() => setMode('draw')}>Draw</button><button className={`chip ${mode === 'type' ? 'on' : ''}`} onClick={() => setMode('type')}>Type</button></div>
       {mode === 'saved' && saved.map(sig => <button key={sig.id} className="card" style={{ cursor: 'pointer', textAlign: 'left' }} onClick={() => onSave(sig)}><SigView sig={sig} /></button>)}
-      {mode === 'draw' && <><canvas ref={cv} width={500} height={160} style={{ border: '2px solid var(--ink)', background: 'var(--paper)', width: '100%', touchAction: 'none', cursor: 'crosshair' }}
+      {mode === 'draw' && <><canvas ref={cv} width={500} height={160} style={{ border: '1px solid var(--edge)', borderRadius: 6, background: 'var(--paper)', width: '100%', touchAction: 'none', cursor: 'crosshair' }}
         onPointerDown={e => { drawing.current = true; const c = cv.current!.getContext('2d')!; c.lineWidth = 2.5; c.lineCap = 'round'; c.strokeStyle = '#073b4c'; c.beginPath(); const r = cv.current!.getBoundingClientRect(); const [x, y] = pos(e); c.moveTo(x * (500 / r.width), y * (160 / r.height)) }}
         onPointerMove={e => { if (!drawing.current) return; const c = cv.current!.getContext('2d')!; const r = cv.current!.getBoundingClientRect(); const [x, y] = pos(e); c.lineTo(x * (500 / r.width), y * (160 / r.height)); c.stroke(); setDirty(true) }}
         onPointerUp={() => { drawing.current = false }} onPointerLeave={() => { drawing.current = false }} />

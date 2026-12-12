@@ -72,9 +72,9 @@ export function People() {
       <tr key={p.id} style={{ opacity: p.removed ? 0.55 : 1 }}>
         <td><div className="row"><Avatar id={p.id} /><div><div className="bold">{fullName(p)}{p.accountOwner && <> <Tag tone="soft">Account owner</Tag></>}</div><div className="small muted">{p.position}</div></div></div></td>
         <td className="small">{p.email}</td>
-        <td><Tag tone={p.access === 'chair' ? 'hot' : p.access === 'guest' ? 'outline' : 'blue'}>{ACCESS_LABEL[p.access]}</Tag></td>
+        <td><Tag tone={p.access === 'chair' ? 'ink' : p.access === 'guest' ? 'outline' : 'blue'}>{ACCESS_LABEL[p.access]}</Tag></td>
         <td>{p.removed ? <Tag tone="outline">Removed</Tag> : p.invited === 'active' ? <Tag tone="teal">Active</Tag> : p.invited === 'invited' ? <Tag tone="yellow">Invited</Tag> : <Tag tone="outline">Not invited</Tag>}</td>
-        <td>{p.mfa ? <span className="row small" style={{ gap: 4 }}><ShieldCheck size={15} />On</span> : <span className="row small" style={{ gap: 4, color: 'var(--hot)' }}><ShieldAlert size={15} />Not set up</span>}</td>
+        <td>{p.mfa ? <span className="row small" style={{ gap: 4 }}><ShieldCheck size={15} />On</span> : <span className="row small" style={{ gap: 4, color: '#a31a3e' }}><ShieldAlert size={15} />Not set up</span>}</td>
         <td className="small">{p.boardMember && p.tenureEnd ? <>{fmtDate(p.tenureEnd)}{left <= 6 && !p.removed && <> <Tag tone="yellow">{left <= 0 ? 'Ended' : `${left} months`}</Tag></>}</> : ''}</td>
         <td>{admin && <Menu items={p.removed ? [{ label: 'Restore access', onClick: () => { mutate(st => { st.people.find(y => y.id === p.id)!.removed = false }); log('People', `Restored access for ${fullName(p)}`, p.id) } }] : [
           { label: 'Edit', onClick: () => setEdit(p) },

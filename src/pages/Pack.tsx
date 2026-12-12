@@ -220,7 +220,7 @@ export function PackReader() {
         <span className="tiny" style={{ opacity: 0.7 }}>Version {m.pack.version}</span>
         <button className="iconbtn" aria-label="Close" onClick={() => nav(`/meetings/${m.id}`)}><X size={18} /></button>
       </div>
-      <div className="overlay-bar light" style={{ background: 'var(--paper)', color: 'var(--ink)', borderBottom: '2px solid var(--ink)', padding: '6px 14px' }}>
+      <div className="overlay-bar light" style={{ background: 'var(--paper)', color: 'var(--ink)', borderBottom: '1px solid var(--line)', padding: '6px 14px' }}>
         <button className={`iconbtn ${outline ? 'on' : ''}`} style={{ color: outline ? undefined : 'var(--ink)' }} aria-label="Toggle outline" onClick={() => setOutline(o => !o)}><PanelLeft size={16} /></button>
         <button className="iconbtn" style={{ color: 'var(--ink)' }} aria-label="Previous page" disabled={page === 0} onClick={() => go(page - (mode === 'double' ? 2 : 1))}><ChevronLeft size={16} /></button>
         <input type="number" aria-label="Page number" min={1} max={total} value={page + 1} onChange={e => go(+e.target.value - 1)} style={{ width: 64, padding: '4px 6px', textAlign: 'center' }} /><span className="small">of {total}</span>

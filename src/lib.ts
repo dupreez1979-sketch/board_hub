@@ -75,7 +75,7 @@ export const PURPOSE_LABEL: Record<Purpose, string> = {
   discussion: 'For discussion',
   information: 'For information',
 }
-export const PURPOSE_TONE: Record<Purpose, string> = { '': 'outline', noting: 'outline', decision: 'hot', discussion: 'blue', information: 'teal' }
+export const PURPOSE_TONE: Record<Purpose, string> = { '': 'outline', noting: 'outline', decision: 'ink', discussion: 'blue', information: 'teal' }
 
 export const STATUS_LABEL: Record<ActionStatus, string> = {
   not_started: 'Not started',
