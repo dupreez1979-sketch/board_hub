@@ -7,3 +7,5 @@ dist
 public/fonts/
 *.tsbuildinfo
 shot_*.png
+signin.png
+/*.png
