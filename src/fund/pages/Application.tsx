@@ -4,7 +4,7 @@
 // on the state and the person's role. Nobody here approves a grant: the Board
 // decides, and its decision is only copied in from the Board's own record.
 import { useState, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { fmtDate, fmtDateTime, todayISO } from '../../lib'
 import { Empty, Field, Menu, Modal, Page, Tabs, Tag, confirmDialog, type MenuItem } from '../../ui'
 import { toast } from '../../store'
@@ -15,7 +15,7 @@ import { eligibilityTests } from '../seed'
 import { letterTemplates, OUTCOME_CODES } from '../letters'
 import {
   CATEGORY_LABEL, DECL_LABEL, RECOMMENDATION_LABEL, ROLE_LABEL, STAGE_NAME, STATE_LABEL, STATE_TONE, confirmExclusion, criteriaFor, declStatus, envelopePosition,
-  escalationFlags, finalRecommendation, findApp, finaliseRecommendation, fundCan, fundRolesOf, money, nameOf, orgOf, recordBoardDecision, resolveUnsure,
+  escalationFlags, finalRecommendation, findApp, finaliseRecommendation, fundCan, fundRolesOf, isAssigned, money, nameOf, orgOf, recordBoardDecision, resolveUnsure,
   ruleResult, ruleText, settingsFor, submitToBoard, useFund, useFundCan, useMeId, type FundState,
 } from '../store'
 import { PanelViews } from './Assess' // step 3: members' views on the recommendation screen
@@ -40,8 +40,12 @@ const OUTCOME_TONE: Record<DecisionOutcome, string> = { approved: 'teal', declin
 export default function ApplicationRecord() {
   const { id } = useParams()
   const f = useFund()
+  const me = useMeId()
+  const can = useFundCan()
   const app = findApp(id, f)
   if (!app) return <NotAvailable />
+  // Council members (not staff or the chair) have one page per application: their assessment page.
+  if (can('council') && !can('fundStaff') && !can('councilChair') && isAssigned(me, app.id, f)) return <Navigate to={`/fund/assess/${app.id}`} replace />
   return <ApplicationGate app={app}><Record app={app} /></ApplicationGate>
 }
 

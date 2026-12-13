@@ -16,7 +16,7 @@ import { Check, Empty, Field, Page, Tag, confirmDialog } from '../../ui'
 import type { Assessment, FundApplication, SeedView } from '../types'
 import { ApplicationGate, NotAvailable } from '../DeclarationGate'
 import {
-  STAGE_NAME, VIEW_LABEL, assess, canSeeCard, criteriaFor, declStatus, findApp, fundCan, isAssigned, missingAcks, money, nameOf, orgOf, roundConfirmationNeeded,
+  RECOMMENDATION_LABEL, STAGE_NAME, VIEW_LABEL, assess, finalRecommendation, canSeeCard, criteriaFor, declStatus, findApp, fundCan, isAssigned, missingAcks, money, nameOf, orgOf, roundConfirmationNeeded,
   ruleResult, ruleText, settingsFor, useFund, useFundCan, useMeId, type FundState,
 } from '../store'
 
@@ -196,6 +196,17 @@ function AssessBody({ app }: { app: FundApplication }) {
       actions={undefined}>
       <JourneyStrip app={app} />
       {!open && <NextStepBox app={app} />}
+      {(() => {
+        const rec = finalRecommendation(app.id, f)
+        const dec = f.decisions.find(d => d.applicationId === app.id)
+        if (!rec) return null
+        return (
+          <div className="alert info small">
+            <span><b>Council recommendation:</b> {RECOMMENDATION_LABEL[rec.recommendation]}{rec.amount ? `, ${money(rec.amount)}` : ''}.
+              {dec ? <> <b>Board decision:</b> {dec.outcome === 'approved' ? 'approved' : dec.outcome}, {fmtDate(dec.decidedOn)}.</> : ' The Board has not decided yet.'}</span>
+          </div>
+        )
+      })()}
       <div className="rechead">
         <Tag tone="teal"><ShieldCheck size={13} />You declared no conflict{myDecl ? `, ${fmtDateTime(myDecl.attestedAt)}` : ''}</Tag>
         {submitted ? <Tag tone="teal">Assessment submitted {fmtDate(mine!.submittedAt)}</Tag> : app.state === 'in_assessment' ? <Tag tone={mine ? 'blue' : 'yellow'}>{mine ? 'Draft saved' : 'Not started'}</Tag> : <Tag tone="soft">Assessment not open</Tag>}
