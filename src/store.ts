@@ -98,6 +98,10 @@ export const allDecisions = (s: State): DecisionRow[] => [
     ({ id: x.id, type: 'Meeting' as const, title: x.title, date: x.decisionDate ?? m.date, outcome: x.outcome ?? '', meetingId: m.id, itemId: it.id, body: x.body }))))),
   ...s.resolutions.filter(r => r.kind === 'resolution' && r.status === 'closed' && r.outcome === 'approved').map(r =>
     ({ id: r.id, type: 'Circular resolution' as const, title: r.title, date: r.decisionDate ?? r.closes.slice(0, 10), outcome: r.outcome, resolutionId: r.id, body: r.motion })),
+  // Fund module addition: each approved item of a Fund decision resolution is its own decision, hidden from a director who stepped out of it.
+  ...s.resolutions.filter(r => r.kind === 'fund_decision').flatMap(r => (r.fundItems ?? [])
+    .filter(i => i.outcome === 'approved' && !i.declarations.some(d => d.personId === s.userId && (d.resolution ?? d.choice) !== 'no_conflict'))
+    .map(i => ({ id: i.id, type: 'Circular resolution' as const, title: `Fund decision: ${i.projectTitle}`, date: (i.closedAt ?? r.closes).slice(0, 10), outcome: 'approved' as const, resolutionId: r.id, body: `<p>${i.motion}</p>` }))),
 ].sort((a, b) => b.date.localeCompare(a.date))
 
 /** Earlier meetings whose minutes are in review and can be put up for confirmation. */

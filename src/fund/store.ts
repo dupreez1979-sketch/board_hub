@@ -5,6 +5,8 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { produce } from 'immer'
 import * as seed from './seed'
+import { eligibilityTests } from './seed'
+import { OUTCOME_CODES, conversationName, fillTemplate, templateFor } from './letters'
 import { get as getBoard, resetHooks, toast, useStore } from '../store'
 import { fmtDate, fullName, nowISO, todayISO, uid } from '../lib'
 import type { Person } from '../types'
@@ -12,7 +14,8 @@ import type {
   Acknowledgement, Assessment, Assignment, BoardSubmissionDraft, ConflictCategory, ConflictDeclaration, Contact, CouncilMeeting, CriteriaSet, DecisionBatch,
   DecisionOutcome, DeclChoice, Envelope, Exclusion, FundApplication, FundAuditEntry, FundCapName, FundDecision, FundPerson, FundRole, FundRoleGrant, FundStage,
   FundTask, FundedProject, IntakeDeclaration, IntakeSubmission, InterestConfirmation, LibraryDoc, Module, ModuleGrant, Organisation, Recommendation,
-  RecommendationKind, RegisterEntry, Round, RuleResult, SettingsChange, StageSettings, StandingInterest,
+  RecommendationKind, RegisterEntry, Round, RuleResult, SettingsChange, StageSettings, StandingInterest, FundLetter, LetterCode,
+  EligibilityDeclaration, AccessRequest, ProjectLocation, ProjectStatus,
 } from './types'
 
 export interface FundState {
@@ -45,6 +48,9 @@ export interface FundState {
   acknowledgements: Acknowledgement[]
   councilMeetings: CouncilMeeting[]
   audit: FundAuditEntry[]
+  letters: FundLetter[]
+  eligibilityDeclarations: EligibilityDeclaration[]
+  accessRequests: AccessRequest[]
 }
 
 const initialFund = (): FundState => structuredClone({
@@ -54,19 +60,20 @@ const initialFund = (): FundState => structuredClone({
   intake: seed.intake, intakeDeclarations: seed.intakeDeclarations, assignments: seed.assignments, declarations: seed.declarations, exclusions: seed.exclusions,
   assessments: seed.assessments, recommendations: seed.recommendations, boardDrafts: seed.boardDrafts, batches: seed.batches, decisions: seed.decisions,
   register: seed.register, fundedProjects: seed.fundedProjects, library: seed.library, acknowledgements: seed.acknowledgements,
-  councilMeetings: seed.councilMeetings, audit: seed.audit,
+  councilMeetings: seed.councilMeetings, audit: seed.audit, letters: seed.letters,
+  eligibilityDeclarations: seed.eligibilityDeclarations, accessRequests: seed.accessRequests,
 })
 
-export const useFund = create<FundState>()(persist(() => initialFund(), { name: 'board-hub-fund-prototype-v1' }))
+export const useFund = create<FundState>()(persist(() => initialFund(), { name: 'board-hub-fund-prototype-v3' }))
 export const mutateFund = (fn: (s: FundState) => void) => useFund.setState(produce(fn) as (s: FundState) => FundState)
 export const getFund = () => useFund.getState()
 export const resetFund = () => useFund.setState(initialFund())
 resetHooks.push(resetFund)
 
-const meId = () => getBoard().userId
+export const meId = () => getBoard().userId
 export const useMeId = () => useStore(s => s.userId)
 
-const logFund = (area: string, text: string, applicationId?: string) =>
+export const logFund = (area: string, text: string, applicationId?: string) =>
   mutateFund(s => { s.audit.unshift({ id: uid(), at: nowISO(), actor: meId(), area, text, applicationId }) })
 
 // ---------- people ----------
@@ -167,7 +174,7 @@ export const stateAtLeast = (s: FundApplication['state'], min: FundApplication['
 export function canSeeApplication(personId: string, app: FundApplication, f: FundState = getFund(), board: Person[] = getBoard().people): boolean {
   if (!hasModule(personId, 'fund', f, board)) return false
   const staff = fundCan(personId, 'fundStaff', f, board)
-  if (!staff && !isAssigned(personId, app.id, f)) return false
+  if (!staff && !isAssigned(personId, app.id, f) && !chairOversees(personId, app, f, board)) return false
   if (declStatus(personId, app, f) !== 'clear') return false
   if (!staff && (missingAcks(personId, f).length > 0 || !stateAtLeast(app.state, 'invited'))) return false
   return true
@@ -176,7 +183,27 @@ export function canSeeApplication(personId: string, app: FundApplication, f: Fun
 /** Can this person see the declaration card (organisation, title, key people, partners)? */
 export function canSeeCard(personId: string, app: FundApplication, f: FundState = getFund(), board: Person[] = getBoard().people): boolean {
   if (!hasModule(personId, 'fund', f, board)) return false
-  return fundCan(personId, 'fundStaff', f, board) || (isAssigned(personId, app.id, f) && stateAtLeast(app.state, 'invited'))
+  return fundCan(personId, 'fundStaff', f, board) || (isAssigned(personId, app.id, f) && stateAtLeast(app.state, 'invited')) || chairOversees(personId, app, f, board)
+}
+
+/**
+ * The Council chair finalises every recommendation, so the chair sees the card of
+ * any application from assessment onwards, even when not on its panel. The chair
+ * still declares before anything else opens.
+ */
+export function chairOversees(personId: string, app: FundApplication, f: FundState = getFund(), board: Person[] = getBoard().people) {
+  return fundCan(personId, 'councilChair', f, board) && stateAtLeast(app.state, 'in_assessment') && app.state !== 'withdrawn'
+}
+
+/**
+ * A Council member must confirm their standing interests at the start of each
+ * round before they can declare on that round's applications (plan section 6.4).
+ */
+export function roundConfirmationNeeded(personId: string, app: FundApplication, f: FundState = getFund()): Round | undefined {
+  if (!app.roundId || !fundCan(personId, 'council', f) || fundCan(personId, 'fundStaff', f)) return undefined
+  const r = f.rounds.find(x => x.id === app.roundId)
+  if (!r || r.status === 'closed') return undefined
+  return f.interestConfirmations.some(c => c.personId === personId && c.context === 'round' && c.contextId === r.id) ? undefined : r
 }
 
 // ---------- lookups and figures ----------
@@ -184,8 +211,17 @@ export const findApp = (id?: string, f: FundState = getFund()) => f.applications
 export const orgOf = (app: FundApplication, f: FundState = getFund()) => f.organisations.find(o => o.id === app.organisationId)
 export const settingsFor = (app: FundApplication, f: FundState = getFund()) => f.stageSettings.find(x => x.id === app.stageSettingsId)!
 export const criteriaFor = (app: FundApplication, f: FundState = getFund()) => f.criteriaSets.find(x => x.id === app.criteriaSetId)!
-export const inForceCriteria = (f: FundState = getFund()) => f.criteriaSets.find(c => c.status === 'in_force')!
-export const inForceSettings = (stage: FundStage, f: FundState = getFund()) => f.stageSettings.find(x => x.stage === stage && x.status === 'in_force')!
+/**
+ * The version in force today: the highest version that is in force, or approved by
+ * the Board with an effective date that has arrived (build step 4: settings versions).
+ */
+const liveVersion = <T extends { version: number; status: string; effectiveFrom?: string }>(rows: T[]): T | undefined => {
+  const today = todayISO()
+  return rows.filter(r => (r.status === 'in_force' || r.status === 'approved') && (r.effectiveFrom ?? '') <= today).sort((a, b) => b.version - a.version)[0]
+    ?? rows.find(r => r.status === 'in_force')
+}
+export const inForceCriteria = (f: FundState = getFund()) => liveVersion(f.criteriaSets)!
+export const inForceSettings = (stage: FundStage, f: FundState = getFund()) => liveVersion(f.stageSettings.filter(x => x.stage === stage))!
 export const finalRecommendation = (appId: string, f: FundState = getFund()) => f.recommendations.find(r => r.applicationId === appId && r.status === 'final')
 
 export const STAGE_NAME: Record<FundStage, string> = { seed: 'Seed', development: 'Development', presentation: 'Presentation' }
@@ -270,7 +306,8 @@ export function escalationFlags(app: FundApplication, f: FundState = getFund()):
   const recent = f.decisions.filter(d => d.outcome === 'approved' && d.decidedOn >= yearAgo && findApp(d.applicationId, f)?.organisationId === app.organisationId)
     .reduce((t, d) => t + d.amount, 0) + f.fundedProjects.filter(p => p.organisationId === app.organisationId && !p.applicationId && p.approvedOn >= yearAgo).reduce((t, p) => t + p.amountApproved, 0)
   const env = envelopePosition(f)
-  if (recent + (rec?.amount ?? app.amountRequested) > Math.min(120000, env.amount * 0.2 || 120000) && app.amountRequested > 0 && recent > 0) flags.push('Organisation would pass the Board\'s concentration figure')
+  // F26: $120,000 or 20 percent of the envelope. Until the Board settles it, the prototype uses the higher of the two.
+  if (recent + (rec?.amount ?? app.amountRequested) > Math.max(120000, env.amount * 0.2) && app.amountRequested > 0 && recent > 0) flags.push('Organisation would pass the Board\'s concentration figure')
   return flags
 }
 
@@ -283,8 +320,8 @@ export function routeFor(app: Pick<FundApplication, 'stage' | 'amountRequested' 
 }
 
 // ---------- actions ----------
-const refuse = (text: string): false => { toast(text); return false }
-const event = (app: FundApplication, text: string, toState?: FundApplication['state']) => {
+export const refuse = (text: string): false => { toast(text); return false }
+export const event = (app: FundApplication, text: string, toState?: FundApplication['state']) => {
   app.events.push({ id: uid(), at: nowISO(), actor: meId(), text, fromState: app.state, toState })
   if (toState) app.state = toState
 }
@@ -301,6 +338,8 @@ export function declare(appId: string, choice: DeclChoice, category?: ConflictCa
   if (status === 'step_out' || status === 'excluded') return refuse('You have stepped out of this application. Only a two-person lift can change that.')
   if (status === 'unsure') return refuse('Your "Unsure" declaration is waiting for a resolver. You cannot change it yourself.')
   if (status === 'clear' && choice === 'no_conflict') return true
+  const round = roundConfirmationNeeded(me, app, f)
+  if (round) return refuse(`Confirm your standing interests for ${round.name} first, on My details.`)
   if (choice === 'step_out' && !category) return refuse('Choose a category for the conflict.')
   mutateFund(s => {
     s.declarations.push({ id: uid(), applicationId: appId, personId: me, cardVersion: app.card.cardVersion, choice, category, description: description?.trim() || undefined, attestedAt: nowISO(), wordingVersion: 'v1' })
@@ -360,19 +399,21 @@ export const intakeStatus = (intakeId: string, personId: string, f: FundState = 
 }
 
 /** Staff declare on an intake row before its full submission opens. */
-export function declareIntake(intakeId: string, choice: DeclChoice): boolean {
+export function declareIntake(intakeId: string, choice: DeclChoice, category?: ConflictCategory, description?: string): boolean {
   const me = meId(), f = getFund()
   if (!fundCan(me, 'fundStaff', f)) return refuse('Only Fund staff load expressions of interest.')
   if (intakeStatus(intakeId, me, f) !== 'none') return refuse('You have already declared on this submission.')
-  mutateFund(s => { s.intakeDeclarations.push({ id: uid(), intakeId, personId: me, choice, attestedAt: nowISO() }) })
+  if (choice === 'step_out' && !category) return refuse('Choose a category for the conflict.')
+  mutateFund(s => { s.intakeDeclarations.push({ id: uid(), intakeId, personId: me, choice, category, description: description?.trim() || undefined, attestedAt: nowISO() }) })
+  toast(choice === 'no_conflict' ? 'Declaration recorded. The full submission is open to you.' : choice === 'step_out' ? 'Declaration recorded. Another staff member will load this submission.' : 'Declaration recorded. The CEO has been asked to review it.')
   logFund('Intake', `Declared "${DECL_LABEL[choice]}" on intake ${f.intake.find(i => i.id === intakeId)?.reference}`)
   return true
 }
 
-const norm = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
+export const norm = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\([^)]*\)/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
 
 /** Compare the card against Council standing interests. Matches become proposed exclusions. */
-function matchInterests(s: FundState, app: FundApplication) {
+export function matchInterests(s: FundState, app: FundApplication) {
   const names = [app.card.organisationName, ...app.card.keyPeople, ...app.card.partnerNames].map(norm)
   s.standingInterests.forEach(si => {
     if (!names.includes(norm(si.organisationName))) return
@@ -383,7 +424,7 @@ function matchInterests(s: FundState, app: FundApplication) {
 }
 
 /** Load an intake row: accept it as an application or discard it. Never "reject": that is not a staff call. */
-export function loadIntake(intakeId: string, action: 'accept' | 'discard', opts: { stage?: FundStage; discardReason?: IntakeSubmission['discardReason'] } = {}): string | false {
+export function loadIntake(intakeId: string, action: 'accept' | 'discard', opts: { stage?: FundStage; amount?: number; discardReason?: IntakeSubmission['discardReason'] } = {}): string | false {
   const me = meId(), f = getFund()
   const it = f.intake.find(i => i.id === intakeId)
   if (!it || (it.status !== 'received' && it.status !== 'needs_attention')) return refuse('This submission has already been handled.')
@@ -397,24 +438,33 @@ export function loadIntake(intakeId: string, action: 'accept' | 'discard', opts:
     return intakeId
   }
   const stage = opts.stage ?? it.stage
+  const amount = opts.amount ?? it.amountRequested
   const st = inForceSettings(stage, f)
   const id = uid()
   mutateFund(s => {
-    const abn = it.payload.find(p => p.label === 'ABN')?.value
+    const field = (label: string) => it.payload.find(p => p.label === label)?.value
+    const abn = field('ABN')
     let org = s.organisations.find(o => (abn && o.abn === abn) || norm(o.legalName) === norm(it.organisationNameGiven))
     if (!org) {
       org = { id: uid(), legalName: it.organisationNameGiven, abn: abn && /\d/.test(abn) ? abn : undefined, orgType: 'not_for_profit', state: it.payload.find(p => p.label === 'State')?.value ?? '',
         principalPurposeArts: true, allianceMember: false, charityRegistered: false }
       s.organisations.push(org)
     }
+    const orgId = org.id
+    let contact = s.contacts.find(c => c.organisationId === orgId && field('Contact email') && c.email.toLowerCase() === field('Contact email')!.toLowerCase())
+    if (!contact && field('Contact name')) {
+      contact = { id: uid(), organisationId: orgId, fullName: field('Contact name')!, email: field('Contact email') ?? '', phone: field('Contact phone') ?? '' }
+      s.contacts.push(contact)
+    }
     const app: FundApplication = {
-      id, reference: it.reference, organisationId: org.id, stage, projectTitle: it.projectTitle, summary: it.payload.find(p => p.label === 'About the project')?.value ?? '',
-      amountRequested: it.amountRequested, state: 'received', route: routeFor({ stage, amountRequested: it.amountRequested }, st),
+      id, reference: it.reference, organisationId: org.id, primaryContactId: contact?.id, stage, projectTitle: it.projectTitle, summary: it.payload.find(p => p.label === 'About the project')?.value ?? '',
+      amountRequested: amount, state: 'received', route: routeFor({ stage, amountRequested: amount }, st),
       criteriaSetId: inForceCriteria(s).id, stageSettingsId: st.id, receivedAt: it.receivedAt.slice(0, 10), fitReplyDueOn: addBusinessDays(todayISO(), st.replyTargetDays),
       assignedOfficerId: me, intakeId, eligibility: [],
       card: { organisationName: it.organisationNameGiven, projectTitle: it.projectTitle, keyPeople: [...it.keyPeople], partnerNames: [...it.partnerNames], cardVersion: 1 },
-      events: [{ id: uid(), at: it.receivedAt, actor: 'system', text: 'Expression of interest received through the online form', toState: 'received' }],
+      events: [{ id: uid(), at: it.receivedAt, actor: it.source === 'manual_entry' ? (it.handledBy ?? me) : 'system', text: it.source === 'manual_entry' ? `Expression of interest taken by manual entry (${it.collectionNoticeGiven ?? 'collection notice given'})` : 'Expression of interest received through the online form', toState: 'received' }],
     }
+    if (stage !== 'seed') app.roundId = [...s.rounds].filter(r => r.cutoffDate >= todayISO() && r.stages.includes(stage)).sort((a, b) => a.cutoffDate.localeCompare(b.cutoffDate))[0]?.id
     app.events.push({ id: uid(), at: nowISO(), actor: me, text: 'Loaded from intake and accepted', toState: 'received' })
     s.applications.push(app)
     // The loading staff member's intake declaration carries over to the application.
@@ -530,6 +580,9 @@ export function markReady(appId: string, o: { purposeFit: string; staffComment: 
  * submission to the Board: "Open for voting" (fast route) or "Place on agenda".
  * This is not a decision. Only the Board decides.
  */
+/** Called after a submission is sent, so the Board side can open its own record (src/fund/board.ts). */
+export const afterSubmitHooks: ((appId: string, route: 'fast' | 'meeting') => void)[] = []
+
 export function submitToBoard(appId: string, route: 'fast' | 'meeting'): boolean {
   const me = meId(), f = getFund(), app = findApp(appId, f)
   if (!app) return false
@@ -545,12 +598,17 @@ export function submitToBoard(appId: string, route: 'fast' | 'meeting'): boolean
     const a = s.applications.find(y => y.id === appId)!
     a.route = route
     event(a, route === 'fast' ? 'Sent to the Board as a Fund decision resolution' : 'Placed on the agenda of the next Board meeting', 'with_board')
-    if (route === 'fast') {
+    // A Seed batch marked ready by staff opens as one resolution; otherwise the item joins the open batch.
+    const closesAt = addBusinessDays(todayISO(), 5) + 'T17:00:00'
+    const mine = s.batches.find(b => b.applicationIds.includes(appId) && b.status !== 'closed')
+    if (mine) { if (mine.status === 'ready') { mine.status = route === 'fast' ? 'open' : 'sent'; if (route === 'fast') mine.closesAt = closesAt }; mine.route = route }
+    else if (route === 'fast') {
       const open = s.batches.find(b => b.route === 'fast' && b.status === 'open')
       if (open) open.applicationIds.push(appId)
-      else s.batches.push({ id: uid(), route: 'fast', applicationIds: [appId], status: 'open', closesAt: addBusinessDays(todayISO(), 5) + 'T17:00:00' })
-    }
+      else s.batches.push({ id: uid(), route: 'fast', applicationIds: [appId], status: 'open', closesAt })
+    } else s.batches.push({ id: uid(), route: 'meeting', applicationIds: [appId], status: 'sent' })
   })
+  afterSubmitHooks.forEach(h => h(appId, route))
   logFund('Board submissions', `${route === 'fast' ? 'Opened for voting' : 'Placed on the agenda'}: ${app.reference}`, appId)
   toast(route === 'fast' ? 'Opened for voting. Directors will declare and vote item by item.' : 'Placed on the agenda of the next Board meeting.')
   return true
@@ -569,6 +627,24 @@ export function recordBoardDecision(appId: string, o: { outcome: DecisionOutcome
   const rec = finalRecommendation(appId, f)
   const differs = !!rec && ((o.outcome === 'approved') !== rec.recommendation.startsWith('fund') || (o.outcome === 'approved' && o.amount !== rec.amount))
   if (differs && !o.differenceReason?.trim()) return refuse('The Board differed from the Council. Record the Board\'s reason.')
+  writeBoardDecision(appId, o, me)
+  logFund('Decisions', `Recorded the Board's decision on ${app.reference}: ${o.outcome}`, appId)
+  toast('Board decision recorded. A draft outcome letter is ready for Fund staff to check and send.')
+  return true
+}
+
+/**
+ * Write the Board's decision into the Fund: decision, register entry, funded project
+ * (if approved) and a draft outcome letter. Called only from a Board record: a
+ * certified minute recorded by the company secretary, or a closed Fund decision
+ * resolution item (recordedBy 'system'). Mirrors record-fund-decision.
+ */
+export function writeBoardDecision(appId: string, o: { outcome: DecisionOutcome; amount: number; conditions: string; reasons: string; method: FundDecision['decisionMethod']; sourceRef: string; differenceReason?: string }, recordedBy: string) {
+  const f = getFund(), app = findApp(appId, f)
+  if (!app || app.state !== 'with_board') return
+  const me = recordedBy
+  const rec = finalRecommendation(appId, f)
+  const differs = !!rec && ((o.outcome === 'approved') !== rec.recommendation.startsWith('fund') || (o.outcome === 'approved' && o.amount !== rec.amount))
   const reasonsPublic = differs ? o.reasons || o.differenceReason || '' : `The Board adopted the Council's reasons: ${rec?.reasons ?? o.reasons}`
   const org = orgOf(app, f)
   mutateFund(s => {
@@ -588,13 +664,43 @@ export function recordBoardDecision(appId: string, o: { outcome: DecisionOutcome
       s.fundedProjects.push({ id: uid(), grantReference: `GRANT-${year}-${String(g).padStart(3, '0')}`, applicationId: appId, registerNo, organisationId: app.organisationId, projectTitle: app.projectTitle,
         stage: app.stage, previousGrantId: app.parentProjectId, amountApproved: dec.amount, amountPaid: 0, fundingSource: `Fund envelope ${finYear(todayISO())}`, status: 'offer', locations: [], publicListing: 'off', approvedOn: dec.decidedOn })
     }
+    s.letters.push(outcomeLetterDraft(app, dec, s))
     const a = s.applications.find(x => x.id === appId)!
     event(a, `Board decision recorded from ${o.sourceRef.trim()}: ${o.outcome}${o.outcome === 'approved' ? ` ${money(dec.amount)}` : ''}`, o.outcome)
+    a.events[a.events.length - 1].actor = me
     s.batches.forEach(b => { if (b.applicationIds.includes(appId) && b.applicationIds.every(id => id === appId || ['approved', 'declined', 'deferred', 'closed'].includes(s.applications.find(x => x.id === id)?.state ?? ''))) b.status = 'closed' })
   })
-  logFund('Decisions', `Recorded the Board's decision on ${app.reference}: ${o.outcome}`, appId)
-  toast('Board decision recorded. A draft outcome letter is ready for Fund staff to check and send.')
-  return true
+}
+
+/** The outcome letter, drafted from the Board's decision so nothing is retyped. */
+function outcomeLetterDraft(app: FundApplication, dec: FundDecision, s: FundState): FundLetter {
+  const code: LetterCode = dec.outcome === 'declined' ? 'O4' : dec.outcome === 'deferred' ? 'O5' : dec.approvalKind === 'conditional' ? 'O2' : dec.approvalKind === 'partial' ? 'O3' : 'O1'
+  const fromBoardRecord = dec.recordedBy === 'system'
+  // A letter drafted from a closed resolution is signed by the officer, never by a director.
+  const letter = draftLetterFor(app, code, s, { amount: money(dec.amount), conditions: dec.conditions, reasons: dec.reasonsPublic,
+    ...(fromBoardRecord && app.assignedOfficerId ? { staff_name: nameOf(app.assignedOfficerId) } : {}) })
+  return fromBoardRecord ? { ...letter, draftedBy: 'system' } : letter
+}
+
+/** Merge fields for an application. Letters never carry assessor names, scores or discussion. */
+export function letterFields(app: FundApplication, s: FundState = getFund()): Record<string, string> {
+  const c = s.contacts.find(x => x.id === app.primaryContactId)
+  const me = lookupPerson(meId())
+  const dec = s.decisions.find(d => d.applicationId === app.id)
+  const failed = app.eligibility.filter(e => e.result === 'fail').map(e => `- ${eligibilityTests.find(t => t.code === e.testCode)?.label ?? e.testCode}`).join('\n')
+  return {
+    contact_first_name: c ? c.fullName.split(' ')[0] : 'there', project_title: app.projectTitle, reference: app.reference, stage: STAGE_NAME[app.stage],
+    conversation: conversationName(app.stage), conversation_time: app.conversation?.scheduledAt ? fmtDate(app.conversation.scheduledAt) : '', reply_by: fmtDate(app.fitReplyDueOn),
+    amount_requested: money(app.amountRequested), criteria_version: String(criteriaFor(app, s).version), failed_tests: failed, staff_name: me ? `${me.firstName} ${me.lastName}` : 'Fund staff',
+    ...(dec ? { amount: money(dec.amount), conditions: dec.conditions, reasons: dec.reasonsPublic } : {}),
+  }
+}
+
+export function draftLetterFor(app: FundApplication, code: LetterCode, s: FundState, extra: Record<string, string> = {}): FundLetter {
+  const t = templateFor(code)
+  const fields = { ...letterFields(app, s), ...extra }
+  return { id: uid(), applicationId: app.id, templateCode: code, templateVersion: t.version, subject: fillTemplate(t.subject, fields), body: fillTemplate(t.body, fields),
+    status: 'draft', draftedBy: meId(), draftedAt: nowISO() }
 }
 
 /** Fund staff send the outcome letter, which closes the application. */
@@ -607,6 +713,8 @@ export function sendOutcomeLetter(appId: string): boolean {
     s.decisions.find(x => x.id === d.id)!.letterSentAt = nowISO()
     const r = s.register.find(x => x.applicationId === appId && !x.applicantNotifiedAt)
     if (r) r.applicantNotifiedAt = nowISO()
+    const l = s.letters.find(x => x.applicationId === appId && x.status === 'draft' && OUTCOME_CODES.includes(x.templateCode))
+    if (l) { l.status = 'sent'; l.sentAt = nowISO(); l.sentBy = me; l.deliveryStatus = 'delivered' }
     const a = s.applications.find(x => x.id === appId)!
     if (a.state !== 'deferred') event(a, 'Outcome letter sent', 'closed')
     else event(a, 'Deferral letter sent')
@@ -690,9 +798,13 @@ export function tasksFor(personId: string, f: FundState = getFund(), board: Pers
       const ap = app(d.applicationId)
       out.push({ id: `mr_${d.id}`, kind: 'mark_ready', applicationId: ap.id, title: `Prepare for the Board: ${ap.card.projectTitle}`, detail: 'Council recommendation is final. Add the purpose fit line and mark it ready.', to: '/fund/board' })
     })
+    f.letters.filter(l => l.status === 'draft' && !OUTCOME_CODES.includes(l.templateCode)).forEach(l => {
+      const ap = app(l.applicationId)
+      if (ap) out.push({ id: `ltr_${l.id}`, kind: 'letter', applicationId: ap.id, title: `Check and send letter ${l.templateCode}: ${ap.card.projectTitle}`, detail: l.subject, to: `/fund/applications/${ap.id}/letters`, dueOn: addBusinessDays(l.draftedAt, 2) })
+    })
     f.decisions.filter(d => !d.letterSentAt).forEach(d => {
       const ap = app(d.applicationId)
-      if (ap) out.push({ id: `let_${d.id}`, kind: 'letter', applicationId: ap.id, title: `Send the outcome letter: ${ap.card.projectTitle}`, detail: `Board decision: ${d.outcome}. Send within 3 business days.`, to: `/fund/applications/${ap.id}`, dueOn: addBusinessDays(d.decidedOn, 3) })
+      if (ap) out.push({ id: `let_${d.id}`, kind: 'letter', applicationId: ap.id, title: `Send the outcome letter: ${ap.card.projectTitle}`, detail: `Board decision: ${d.outcome}. Send within 3 business days.`, to: `/fund/applications/${ap.id}/letters`, dueOn: addBusinessDays(d.decidedOn, 3) })
     })
   }
 
@@ -700,7 +812,7 @@ export function tasksFor(personId: string, f: FundState = getFund(), board: Pers
   if (can('boardBridge')) {
     f.boardDrafts.filter(d => d.status === 'ready').forEach(d => {
       const ap = app(d.applicationId)
-      out.push({ id: `ov_${d.id}`, kind: 'open_for_voting', applicationId: ap.id, title: `Send to the Board: ${ap.card.projectTitle}`, detail: d.route === 'fast' ? 'Fast route. Open for voting as a Fund decision resolution.' : 'Meeting route. Place on the agenda of the next Board meeting.', to: '/fund/board' })
+      out.push({ id: `ov_${d.id}`, kind: 'open_for_voting', applicationId: ap.id, title: `Fund recommendations ready: ${ap.card.projectTitle}`, detail: d.route === 'fast' ? 'Fast route. Open for voting as a Fund decision resolution.' : 'Meeting route. Place on the agenda of the next Board meeting.', to: '/fund/board' })
     })
   }
   return out.sort((a, b) => (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999'))
@@ -715,10 +827,185 @@ export function useTasks() {
 
 /** Status of the next Seed batch: proposed at 3 final Seed recommendations or 10 business days after the oldest. */
 export function seedBatchStatus(f: FundState = getFund()) {
-  const waiting = f.applications.filter(a => a.stage === 'seed' && a.state === 'recommended' && finalRecommendation(a.id, f))
+  // Only recommendations not yet marked ready (a ready batch is already waiting for the company secretary).
+  const waiting = f.applications.filter(a => a.stage === 'seed' && a.state === 'recommended' && finalRecommendation(a.id, f) && f.boardDrafts.some(d => d.applicationId === a.id && d.status === 'draft'))
   const oldest = waiting.map(a => finalRecommendation(a.id, f)!.finalisedAt!.slice(0, 10)).sort()[0]
   const proposeBy = oldest ? addBusinessDays(oldest, 10) : undefined
   return { waiting, proposeBy, due: waiting.length >= 3 || (!!proposeBy && proposeBy <= todayISO()) }
 }
 
 export const PIPELINE_STATES: FundApplication['state'][] = ['received', 'screening', 'on_hold', 'invited', 'in_assessment', 'recommended', 'with_board', 'deferred']
+
+// ---------- Council screens (build step 3) ----------
+
+/** The recommendation rule in words, from the stage settings frozen on the application. */
+export function ruleText(st: StageSettings, scaleMax = 5): string {
+  const r = st.recommendationRule
+  const split = st.splitHandling === 'council_chair' ? 'A split goes to the Council chair.' : 'A split goes to a Council meeting.'
+  const need = `${st.minResponses} of ${st.assessorsAssigned} assessments needed.`
+  if (r.kind === 'counts') return `Recommend when at least ${r.minRecommend ?? st.minResponses} members recommend. ${need} ${split}`
+  if (r.kind === 'unanimous') return `Recommend only when every member who responds recommends. ${need} ${split}`
+  return `Recommend when the average score is at least ${r.minAverage ?? 3.5} of ${scaleMax}, no criterion averages below ${r.minCriterion ?? 0}, and more members recommend than not. ${need} ${split}`
+}
+
+export const VIEW_LABEL: Record<string, string> = { recommend: 'Recommend', do_not_recommend: 'Do not recommend', more_information: 'More information needed' }
+
+export const PROJECT_STATUS_LABEL: Record<ProjectStatus, string> = {
+  offer: 'Offer made', agreement: 'Agreement signed', active: 'Active', reporting: 'Reporting due', acquitted: 'Acquitted', impact_recorded: 'Impact recorded',
+  closed: 'Closed', lapsed: 'Lapsed', terminated: 'Terminated',
+}
+// amber waiting, blue in progress, green done, red a problem
+export const PROJECT_STATUS_TONE: Record<ProjectStatus, string> = {
+  offer: 'yellow', agreement: 'blue', active: 'blue', reporting: 'yellow', acquitted: 'teal', impact_recorded: 'teal', closed: 'outline', lapsed: 'hot', terminated: 'hot',
+}
+
+/** Highest Access Index score across a project's locations (the least access to theatre). */
+export const projectAccessIndex = (p: FundedProject) => Math.max(0, ...p.locations.map(l => l.accessIndex ?? 0)) || undefined
+
+export const isStaff = (id: string, f: FundState = getFund()) => fundCan(id, 'fundStaff', f)
+const isExcludedFrom = (personId: string, appId: string | undefined, f: FundState) => {
+  if (!appId) return false
+  const app = findApp(appId, f)
+  if (!app) return false
+  const st = declStatus(personId, app, f)
+  return st === 'step_out' || st === 'excluded' || st === 'unsure'
+}
+
+/**
+ * How much of a register row a person sees. A person excluded from the
+ * application sees the row only after the applicant is told, and then only the
+ * organisation, project title, outcome and amount (plan section 10.5).
+ */
+export function registerAccess(personId: string, r: RegisterEntry, f: FundState = getFund()): 'full' | 'limited' | 'hidden' {
+  if (!isExcludedFrom(personId, r.applicationId, f)) return 'full'
+  return r.applicantNotifiedAt ? 'limited' : 'hidden'
+}
+
+/** Add or update a standing interest. Staff and Council members keep their own. */
+export function saveStandingInterest(si: Omit<StandingInterest, 'id' | 'personId' | 'reviewedAt'> & { id?: string }): boolean {
+  const me = meId(), f = getFund()
+  if (!fundCan(me, 'council', f) && !fundCan(me, 'fundStaff', f) && !fundCan(me, 'boardLiaison', f)) return refuse('Only Council members and Fund staff keep a Council interests register entry.')
+  if (!si.organisationName.trim()) return refuse('Name the organisation.')
+  if (!si.description.trim()) return refuse('Describe the interest.')
+  mutateFund(s => {
+    const existing = si.id ? s.standingInterests.find(x => x.id === si.id && x.personId === me) : undefined
+    if (existing) Object.assign(existing, { ...si, organisationName: si.organisationName.trim(), description: si.description.trim(), reviewedAt: todayISO() })
+    else s.standingInterests.push({ ...si, id: uid(), personId: me, organisationName: si.organisationName.trim(), description: si.description.trim(), reviewedAt: todayISO() })
+    // Re-run the pre-match on live applications this person is assigned to. Matches are proposals for staff to confirm.
+    s.assignments.filter(a => a.personId === me).forEach(a => {
+      const app = s.applications.find(x => x.id === a.applicationId)
+      if (app && ['invited', 'in_assessment'].includes(app.state)) matchInterests(s, app)
+    })
+  })
+  logFund('Interests', `${si.id ? 'Updated' : 'Added'} a standing interest: ${si.organisationName.trim()}`)
+  toast('Interest saved. Fund staff will check it against your assigned applications.')
+  return true
+}
+
+export function endStandingInterest(id: string) {
+  const me = meId()
+  mutateFund(s => { const x = s.standingInterests.find(y => y.id === id && y.personId === me); if (x) { x.toDate = todayISO(); x.reviewedAt = todayISO() } })
+  logFund('Interests', 'Marked a standing interest as ended')
+  toast('Interest marked as ended. It stays on the record.')
+}
+
+export function declareEligibility(year: string, notAllianceEmployee: boolean, notApplicantRole: boolean): boolean {
+  const me = meId()
+  if (!fundCan(me, 'council', getFund())) return refuse('The annual eligibility declaration is for Council members.')
+  if (!notAllianceEmployee || !notApplicantRole) return refuse('If either statement is not true, tell the Council chair and the company secretary. They will decide what happens next.')
+  mutateFund(s => { s.eligibilityDeclarations.push({ id: uid(), personId: me, year, notAllianceEmployee, notApplicantRole, declaredAt: nowISO() }) })
+  logFund('Interests', `Made the annual eligibility declaration for ${year}`)
+  toast('Annual eligibility declaration recorded.')
+  return true
+}
+
+/** Upload a new version of a library document (simulated). A new version re-asks for acknowledgement. */
+export function uploadLibraryVersion(docId: string): boolean {
+  const me = meId(), f = getFund(), d = f.library.find(x => x.id === docId)
+  if (!d) return false
+  const staff = fundCan(me, 'fundStaff', f)
+  if (!staff && !(fundCan(me, 'councilChair', f) && d.visibility === 'council')) return refuse('Only Fund staff, or the Council chair for Council folders, upload documents.')
+  mutateFund(s => { const x = s.library.find(y => y.id === docId)!; x.version += 1; x.uploadedBy = me; x.uploadedAt = nowISO() })
+  logFund('Library', `Uploaded version ${d.version + 1} of ${d.name}`)
+  toast(d.requiresAck ? `Version ${d.version + 1} uploaded (simulated). Council members must acknowledge it again before opening applications.` : `Version ${d.version + 1} uploaded (simulated).`)
+  return true
+}
+
+export function recordCouncilMeeting(o: { meetingDate: string; roundId?: string; attendees: string[]; apologies: string[]; applicationsDiscussed: string[]; notes: string }): boolean {
+  const me = meId(), f = getFund()
+  if (!fundCan(me, 'fundStaff', f) && !fundCan(me, 'councilChair', f)) return refuse('Only Fund staff and the Council chair record Council meetings.')
+  if (!o.meetingDate) return refuse('Choose the meeting date.')
+  mutateFund(s => { s.councilMeetings.push({ id: uid(), ...o, roundId: o.roundId || undefined }) })
+  logFund('Council meetings', `Recorded the Council meeting of ${fmtDate(o.meetingDate)}`)
+  toast('Meeting recorded.')
+  return true
+}
+
+export function signCouncilMinutes(id: string): boolean {
+  const me = meId(), f = getFund(), m = f.councilMeetings.find(x => x.id === id)
+  if (!m) return false
+  if (!fundCan(me, 'councilChair', f)) return refuse('Only the Council chair signs the minutes.')
+  if (m.meetingDate > todayISO()) return refuse('The meeting has not been held yet.')
+  mutateFund(s => { const x = s.councilMeetings.find(y => y.id === id)!; x.signedByChairAt = nowISO(); x.minutesFileName = `Council minutes ${fmtDate(x.meetingDate)} (signed).pdf` })
+  logFund('Council meetings', `Signed the minutes of the Council meeting of ${fmtDate(m.meetingDate)}`)
+  toast('Minutes signed.')
+  return true
+}
+
+/** The Fund manager raises the request. Only the admin group creates the account (plan section 3.1). */
+export function requestCouncilMember(o: Omit<AccessRequest, 'id' | 'requestedBy' | 'requestedAt' | 'status'>): boolean {
+  const me = meId(), f = getFund()
+  if (!fundCan(me, 'fundManager', f)) return refuse('Only the Fund manager requests a new Council member.')
+  if (!o.fullName.trim() || !o.email.trim()) return refuse('Add the name and email.')
+  if (!o.appointedByRef.trim()) return refuse('Add the Board appointment reference. The Board appoints every Council member.')
+  mutateFund(s => { s.accessRequests.push({ ...o, id: uid(), requestedBy: me, requestedAt: nowISO(), status: 'requested' }) })
+  logFund('People', `Requested a Council account for ${o.fullName.trim()}`)
+  toast('Request sent. The company secretary creates the account.')
+  return true
+}
+
+/** A funded project the Board approved before Board Hub, recorded by hand from the Board record. */
+export function addProjectRecord(o: { organisationId: string; projectTitle: string; stage: FundStage; amountApproved: number; approvedOn: string; boardRef: string; fundingSource: string }): string | false {
+  const me = meId(), f = getFund()
+  if (!fundCan(me, 'fundStaff', f)) return refuse('Only Fund staff add project records.')
+  if (!o.organisationId || !o.projectTitle.trim() || !o.amountApproved || !o.approvedOn) return refuse('Fill in the organisation, project, amount and date.')
+  if (!o.boardRef.trim()) return refuse('Cite the Board record that approved this grant. Only the Board decides.')
+  const org = f.organisations.find(x => x.id === o.organisationId)!
+  const id = uid()
+  mutateFund(s => {
+    const year = o.approvedOn.slice(0, 4)
+    const n = s.register.filter(r => r.registerNo.startsWith(`MR-${year}`)).length + 1
+    const registerNo = `MR-${year}-${String(n).padStart(2, '0')}`
+    s.register.push({ id: uid(), registerNo, reference: 'Manual record', organisationName: org.legalName, projectTitle: o.projectTitle.trim(), stage: o.stage, amountRequested: o.amountApproved,
+      councilRecommendation: 'Recorded by hand', outcome: 'approved', amountApproved: o.amountApproved, conditionsSummary: 'None', decisionMethod: 'board_meeting', decisionDate: o.approvedOn,
+      councilDeclarationsSummary: `Recorded by hand from ${o.boardRef.trim()}.`, differsFromRecommendation: false, reasonsPublic: '', applicantNotifiedAt: o.approvedOn, source: 'manual_record' })
+    s.fundedProjects.push({ id, grantReference: `GRANT-${year}-M${String(n).padStart(2, '0')}`, registerNo, organisationId: o.organisationId, projectTitle: o.projectTitle.trim(), stage: o.stage,
+      amountApproved: o.amountApproved, amountPaid: 0, fundingSource: o.fundingSource.trim() || 'Not recorded', status: 'agreement', locations: [], publicListing: 'off', approvedOn: o.approvedOn })
+  })
+  logFund('Funded projects', `Added a project record by hand: ${o.projectTitle.trim()} (${o.boardRef.trim()})`)
+  toast('Project record added, with a manual register entry citing the Board record.')
+  return id
+}
+
+export function updateProject(id: string, patch: Partial<Pick<FundedProject, 'status' | 'amountPaid' | 'childrenReached' | 'publicListing'>>): boolean {
+  const me = meId(), f = getFund()
+  if (!fundCan(me, 'fundStaff', f)) return refuse('Only Fund staff update project records.')
+  const p = f.fundedProjects.find(x => x.id === id)
+  if (!p) return false
+  if (patch.amountPaid !== undefined && patch.amountPaid > p.amountApproved) return refuse('Payments cannot exceed the amount the Board approved.')
+  mutateFund(s => { Object.assign(s.fundedProjects.find(x => x.id === id)!, patch) })
+  logFund('Funded projects', `Updated ${p.grantReference}`)
+  toast('Project record updated.')
+  return true
+}
+
+export function addProjectLocation(id: string, loc: ProjectLocation): boolean {
+  const me = meId(), f = getFund()
+  if (!fundCan(me, 'fundStaff', f)) return refuse('Only Fund staff add locations.')
+  if (!loc.place.trim() || !/^\d{4}$/.test(loc.postcode)) return refuse('Add the place and a four-digit postcode.')
+  if (loc.accessIndex !== undefined && (loc.accessIndex < 1 || loc.accessIndex > 10)) return refuse('The Access Index score runs from 1 to 10.')
+  mutateFund(s => { s.fundedProjects.find(x => x.id === id)!.locations.push({ ...loc, place: loc.place.trim() }) })
+  logFund('Funded projects', `Added a location to a project: ${loc.place.trim()}`)
+  toast('Location added.')
+  return true
+}

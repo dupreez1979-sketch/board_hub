@@ -132,7 +132,15 @@ export interface ConflictDeclaration {
   resolutionNote?: string
 }
 
-export interface IntakeDeclaration { id: string; intakeId: string; personId: string; choice: DeclChoice; attestedAt: string }
+export interface IntakeDeclaration {
+  id: string
+  intakeId: string
+  personId: string
+  choice: DeclChoice
+  category?: ConflictCategory
+  description?: string
+  attestedAt: string
+}
 
 export interface Exclusion {
   id: string
@@ -286,6 +294,8 @@ export interface DecisionBatch {
   applicationIds: string[]
   status: 'ready' | 'sent' | 'open' | 'closed'
   closesAt?: string
+  /** The Board's Fund decision resolution this batch was opened as (fast route). */
+  boardResolutionId?: string
 }
 
 export type DecisionOutcome = 'approved' | 'declined' | 'deferred'
@@ -349,9 +359,19 @@ export interface FundedProject {
   fundingSource: string
   status: ProjectStatus
   childrenReached?: number
-  locations: { place: string; postcode: string }[]
+  locations: ProjectLocation[]
   publicListing: 'off' | 'ready' | 'published'
   approvedOn: string
+}
+
+/** A place where a funded project was made or presented. Staff enter the Access Index score and its version. */
+export interface ProjectLocation {
+  place: string
+  postcode: string
+  state?: string
+  /** Access Index score, 1 to 10. Higher means children there have less access to live theatre. */
+  accessIndex?: number
+  accessIndexVersion?: string
 }
 
 export interface Envelope { id: string; year: string; amount: number; approvedByRef: string }
@@ -387,8 +407,41 @@ export interface IntakeSubmission {
   handledBy?: string
   handledAt?: string
   applicationId?: string
+  /** Manual entry only: the collection notice was given by phone, email or in another format. */
+  collectionNoticeGiven?: string
+  /** Why the row needs attention (for example a field the mapping does not know). */
+  attentionReason?: string
   /** The full submission. Readable only after the loading staff member declares clear. */
   payload: { label: string; value: string }[]
+}
+
+export type LetterCode = 'R1' | 'L1' | 'L2' | 'L3' | 'L4' | 'L5' | 'O1' | 'O2' | 'O3' | 'O4' | 'O5' | 'W1'
+
+/** An applicant letter template. Plain text with merge fields in double braces. */
+export interface LetterTemplate {
+  code: LetterCode
+  version: number
+  name: string
+  subject: string
+  body: string
+  /** O1 to O5 need the CEO's approval for any change. */
+  approvedBy: string
+}
+
+/** One applicant letter. The exact body is kept once sent. */
+export interface FundLetter {
+  id: string
+  applicationId: string
+  templateCode: LetterCode
+  templateVersion: number
+  subject: string
+  body: string
+  status: 'draft' | 'sent'
+  draftedBy: string
+  draftedAt: string
+  sentBy?: string
+  sentAt?: string
+  deliveryStatus?: 'delivered' | 'bounced'
 }
 
 export interface StandingInterest {
@@ -399,7 +452,34 @@ export interface StandingInterest {
   category: ConflictCategory
   description: string
   fromDate: string
+  /** Set when the interest ends. Ended interests are kept for the record. */
+  toDate?: string
   reviewedAt: string
+}
+
+/** Annual eligibility declaration by a Council member (plan section 6.4). */
+export interface EligibilityDeclaration {
+  id: string
+  personId: string
+  /** Financial year, for example "2026-27". */
+  year: string
+  notAllianceEmployee: boolean
+  notApplicantRole: boolean
+  declaredAt: string
+}
+
+/** A request by the Fund manager for a new Council member account. Accounts are created only by the admin group. */
+export interface AccessRequest {
+  id: string
+  fullName: string
+  email: string
+  role: 'council_member' | 'council_chair'
+  appointedByRef: string
+  termStart: string
+  termEnd: string
+  requestedBy: string
+  requestedAt: string
+  status: 'requested' | 'created' | 'withdrawn'
 }
 
 export interface InterestConfirmation { id: string; personId: string; context: 'round' | 'meeting' | 'annual'; contextId: string; confirmedAt: string; changesMade: boolean }
@@ -426,6 +506,9 @@ export interface CouncilMeeting {
   apologies: string[]
   applicationsDiscussed: string[]
   signedByChairAt?: string
+  /** Short public-safe note of what the meeting covered. */
+  notes?: string
+  minutesFileName?: string
 }
 
 export interface FundAuditEntry { id: string; at: string; actor: string; area: string; text: string; applicationId?: string }
@@ -445,3 +528,69 @@ export interface FundTask {
 
 /** The Fund's own capabilities. None of them grants a board capability. */
 export type FundCapName = 'fundSee' | 'fundStaff' | 'fundManager' | 'council' | 'councilChair' | 'boardLiaison' | 'boardBridge'
+
+// ---------- Board side: Fund decision resolution (build step 4, plan section 5.2) ----------
+// These rows live on the Board side (board.resolution_items and ballots). The Fund
+// side never reads votes, voters or exclusions; it receives only the outcome.
+
+export type FundBallotChoice = 'approve' | 'not_approve' | 'abstain' | 'take_to_meeting'
+
+/** A director's declaration on one item. Append-only, like the Fund's own declarations. */
+export interface FundItemDeclaration {
+  id: string
+  personId: string
+  choice: DeclChoice
+  category?: ConflictCategory
+  description?: string
+  at: string
+  resolvedBy?: string
+  resolvedAt?: string
+  resolution?: 'no_conflict' | 'step_out'
+  resolutionNote?: string
+}
+
+export interface FundItemBallot { personId: string; choice: FundBallotChoice; reason?: string; at: string; setAside?: string }
+
+/**
+ * One request in a Fund decision resolution. The fields up to "flags" are a fixed
+ * snapshot copied from the Fund when the company secretary opened it for voting.
+ */
+export interface FundResolutionItem {
+  id: string
+  number: number
+  fundApplicationId: string
+  reference: string
+  organisationName: string
+  projectTitle: string
+  keyPeople: string[]
+  partnerNames: string[]
+  stage: FundStage
+  amountRequested: number
+  amountRecommended: number
+  recommendation: RecommendationKind
+  ruleSummary: string
+  dissent: string
+  differsFromRule: boolean
+  moderationNote?: string
+  conditions: string
+  reasons: string
+  purposeFit: string
+  staffComment: string
+  declarationSummary: string
+  envelopeYear: string
+  envelopeBefore: number
+  envelopeAfter: number
+  flags: string[]
+  /** Generated, never typed. */
+  motion: string
+  /** Frozen when voting opens. */
+  eligibleVotersSnapshot: string[]
+  declarations: FundItemDeclaration[]
+  ballots: FundItemBallot[]
+  status: 'open' | 'closed'
+  outcome?: 'approved' | 'to_meeting'
+  outcomeNote?: string
+  closedAt?: string
+  /** Set when a director declares a conflict after voting: the company secretary reviews it. */
+  reviewNote?: string
+}

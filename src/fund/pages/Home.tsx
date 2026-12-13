@@ -9,7 +9,7 @@ import { TaskRow } from './Tasks'
 
 const STAGES: FundStage[] = ['seed', 'development', 'presentation']
 
-function RoundTimeline({ r }: { r: Round }) {
+export function RoundTimeline({ r }: { r: Round }) {
   const today = todayISO()
   const steps: [string, string][] = [
     [r.cutoffDate, 'Express interest by (cut-off)'], [r.fitReplyBy, 'Fit replies sent by'], [r.pitchWindowStart, `Pitches to the Council, to ${fmtDate(r.pitchWindowEnd)}`],
@@ -73,7 +73,7 @@ export default function FundHome() {
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 20, alignItems: 'start' }}>
+      <div className="fund-cols">
         <div className="stack">
           <div className="card flush pop">
             <div className="card-h"><h3>Waiting on you</h3><button className="link small" onClick={() => nav('/fund/tasks')}>All tasks ({tasks.length})</button></div>
@@ -131,7 +131,11 @@ export default function FundHome() {
                 </>
               ) : <div className="small muted">No Seed recommendations are waiting. A batch is proposed at 3 final Seed recommendations or 10 business days after the oldest.</div>}
               {f.batches.filter(b => b.status !== 'closed').map(b => (
-                <div key={b.id} className="small">Batch sent: {b.applicationIds.length} {b.applicationIds.length === 1 ? 'item' : 'items'} · <Tag tone="yellow">Open</Tag> · closes by {fmtDate(b.closesAt)}</div>
+                <div key={b.id} className="small">
+                  {b.status === 'ready' ? 'Batch ready for the company secretary' : b.route === 'meeting' ? 'Placed on a Board agenda' : 'Batch sent'}: {b.applicationIds.length} {b.applicationIds.length === 1 ? 'item' : 'items'}
+                  {' · '}<Tag tone={b.status === 'ready' ? 'outline' : 'yellow'}>{b.status === 'ready' ? 'Ready' : b.status === 'sent' ? 'Sent' : 'Open'}</Tag>
+                  {b.closesAt ? <> · closes by {fmtDate(b.closesAt)}</> : null}
+                </div>
               ))}
             </div>
           )}

@@ -4,6 +4,7 @@ import { allActions, can, canSeeMeeting, isOverdue, useMe, useStore } from '../s
 import { STAGE_LABEL, STAGE_TONE, STATUS_LABEL, fmtDate, fmtTime, isPast, stageIdx } from '../lib'
 import { DateBlock, Empty, Page, Tabs, Tag } from '../ui'
 import type { Meeting } from '../types'
+import FundBoardNotice from '../fund/board/FundBoardNotice' // Fund module addition
 
 export function MeetingRow({ m }: { m: Meeting }) {
   const nav = useNavigate()
@@ -48,6 +49,7 @@ export default function Dashboard() {
           <span><b>{p.firstName} {p.lastName}'s term ends on {fmtDate(p.tenureEnd)}.</b> Review their tenure in <button className="link" onClick={() => nav('/people')}>People</button>.</span>
         </div>
       ))}
+      <FundBoardNotice />{/* Fund module addition: "Fund recommendations ready" for the company secretary */}
       <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: 20, alignItems: 'start' }}>
         <div>
           <Tabs value={tab} onChange={setTab} tabs={[{ id: 'upcoming', label: 'Upcoming meetings', count: upcoming.length }, { id: 'past', label: 'Past meetings' }]} />

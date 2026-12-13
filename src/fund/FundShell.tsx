@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import {
   BookOpen, CalendarRange, ChevronDown, ClipboardCheck, Files, FolderKanban, Home, Inbox, Landmark, ListChecks, Scale, Search, Send, Settings as Cog,
-  ShieldCheck, Users,
+  ShieldCheck, UserRound, Users,
 } from 'lucide-react'
 import { mutate, useStore } from '../store'
 import { fullName } from '../lib'
@@ -12,10 +12,27 @@ import { Menu, Modal, Tag } from '../ui'
 import type { Person } from '../types'
 import type { FundCapName } from './types'
 import { DemoBar, ModuleSwitcher } from './modules'
-import { ROLE_LABEL, STAGE_NAME, canSeeApplication, canSeeCard, fundRolesOf, missingAcks, useFund, useFundCan, useMeId, usePeople, useTasks } from './store'
+import { ROLE_LABEL, STAGE_NAME, canSeeApplication, registerAccess, canSeeCard, fundRolesOf, missingAcks, useFund, useFundCan, useMeId, usePeople, useTasks } from './store'
 import FundHome from './pages/Home'
 import FundTasks from './pages/Tasks'
-import Placeholder from './pages/Placeholder'
+import AuditPage from './pages/Audit'
+import { IntakeList, IntakeLoad, IntakeNew } from './pages/Intake'
+import ApplicationsList from './pages/Applications'
+import ApplicationRecord from './pages/Application'
+import DeclarePage from './pages/Declare'
+import { RoundPage, RoundsList } from './pages/Rounds'
+import BoardSubmissions from './pages/BoardSubmissions'
+import { StepUpHost } from './StepUp'
+// Build step 3: Council screens
+import AssessPage, { AssessList } from './pages/Assess'
+import RegisterPage from './pages/Register'
+import { ProjectPage, ProjectsList } from './pages/Projects'
+import LibraryPage from './pages/Library'
+import MeetingsPage from './pages/Meetings'
+import MePage from './pages/Me'
+import PeoplePage from './pages/People'
+// Build step 4: settings
+import SettingsPage from './pages/Settings'
 import './fund.css'
 
 /** Who may open each Fund area. Anything not listed is open to everyone with the Fund module. */
@@ -49,7 +66,7 @@ function FundSearch({ onClose }: { onClose: () => void }) {
       const open = canSeeApplication(id, a, f, board)
       out.push({ type: 'Applications', title: a.card.projectTitle, sub: `${a.card.organisationName}${open ? ` · ${a.reference} · ${STAGE_NAME[a.stage]}` : ' · declare to open'}`, to: open ? `/fund/applications/${a.id}` : `/fund/declare/${a.id}` })
     })
-    f.register.forEach(r => out.push({ type: 'Register', title: `${r.registerNo}: ${r.projectTitle}`, sub: r.organisationName, to: '/fund/register' }))
+    f.register.filter(r => registerAccess(id, r, f) !== 'hidden').forEach(r => out.push({ type: 'Register', title: `${r.registerNo}: ${r.projectTitle}`, sub: r.organisationName, to: '/fund/register' }))
     f.fundedProjects.forEach(p => out.push({ type: 'Funded projects', title: p.projectTitle, sub: `${p.grantReference} · ${f.organisations.find(o => o.id === p.organisationId)?.legalName ?? ''}`, to: `/fund/projects/${p.id}` }))
     f.library.filter(d => d.visibility === 'council' || fundRolesOf(id, f).some(r => r === 'fund_manager' || r === 'fund_officer'))
       .forEach(d => out.push({ type: 'Council library', title: d.name, sub: `${d.folder}, version ${d.version}`, to: '/fund/library' }))
@@ -98,10 +115,8 @@ export default function FundShell() {
   const L = ({ to, icon: I, children, badge, end }: { to: string; icon: typeof Users; children: string; badge?: number; end?: boolean }) =>
     <NavLink to={to} end={end} className={({ isActive }) => (isActive ? 'on' : '')}><I size={17} />{children}{!!badge && <span className="badge">{badge}</span>}</NavLink>
 
-  const ph = (title: string, area: string, sub: string) => <Guard area={area}><Placeholder title={title} sub={sub} /></Guard>
-
   return (
-    <div className="shell">
+    <div className="shell fund-shell">
       <aside className="side">
         <div className="side-brand">
           <img src="/logos/initiative-cream.png" alt="National Children's Theatre Initiative" />
@@ -121,7 +136,8 @@ export default function FundShell() {
           <L to="/fund/projects" icon={FolderKanban}>Funded projects</L>
           <L to="/fund/library" icon={BookOpen} badge={acks}>Council library</L>
           <L to="/fund/meetings" icon={Landmark}>Council meetings</L>
-          <L to="/fund/people" icon={Users}>People</L>
+          <L to="/fund/people" icon={Users}>People and terms</L>
+          <L to="/fund/me" icon={UserRound}>My details</L>
           {(staff || chair || liaison || can('fundManager')) && <hr />}
           {(staff || chair || liaison) && <L to="/fund/settings" icon={Cog}>Settings</L>}
           {(can('fundManager') || chair) && <L to="/fund/audit" icon={ShieldCheck}>Audit</L>}
@@ -136,31 +152,39 @@ export default function FundShell() {
           <Menu trigger={<button className="row" style={{ background: 'none', border: 0, cursor: 'pointer', gap: 8, color: 'var(--ink)' }}>
             <span className="avatar">{me ? `${me.firstName[0]}${me.lastName[0]}` : '?'}</span>
             <span style={{ textAlign: 'left' }}><span className="bold" style={{ display: 'block', lineHeight: 1.2 }}>{fullName(me as Person | undefined)}</span><span className="tiny muted">{roleLabel}</span></span><ChevronDown size={15} /></button>}
-            items={[{ heading: 'Signed in with two-step check' }, { label: 'My profile and interests', onClick: () => nav('/fund/me') }, 'sep', { label: 'Sign out', onClick: () => mutate(st => { st.signedIn = false }) }]} />
+            items={[{ heading: 'Signed in with two-step check' }, { label: 'My details and interests', onClick: () => nav('/fund/me') }, 'sep', { label: 'Sign out', onClick: () => mutate(st => { st.signedIn = false }) }]} />
         </header>
         <main className="main">
           <Routes>
             <Route index element={<FundHome />} />
             <Route path="tasks" element={<FundTasks />} />
-            <Route path="intake/*" element={ph('Intake', 'intake', 'Expressions of interest waiting to be loaded. Only organisation, title, key people and partners show until you declare.')} />
-            <Route path="applications/*" element={ph('Applications', 'applications', 'Applications you may see, after declaring on each one.')} />
-            <Route path="declare/:id" element={ph('Declare your interests', 'declare', 'Declare on this application before you see more than its card.')} />
-            <Route path="assess/*" element={ph('My assessments', 'assess', 'Applications assigned to you for assessment.')} />
-            <Route path="board/*" element={ph('Board submissions', 'board', 'Recommendations ready to send to the Board, and batches already sent.')} />
-            <Route path="rounds/*" element={ph('Rounds', 'rounds', 'Round timelines, applications in each round and the envelope remaining.')} />
-            <Route path="register" element={ph('Council recommendations and Board decisions', 'register', 'Every Council recommendation and the Board\'s decision on it.')} />
-            <Route path="projects/*" element={ph('Funded projects', 'projects', 'Projects the Board has funded.')} />
-            <Route path="library" element={ph('Council library', 'library', 'The Council Charter, conflict of interest policy, assessment guide and other documents.')} />
-            <Route path="meetings" element={ph('Council meetings', 'meetings', 'Records of Council meetings.')} />
-            <Route path="me" element={ph('My profile and interests', 'me', 'Your standing interests, confirmations and acknowledgements.')} />
-            <Route path="people" element={ph('People', 'people', 'Council members and their terms, and Fund staff.')} />
-            <Route path="settings" element={ph('Settings', 'settings', 'Criteria versions, stage settings, eligibility tests and the change log.')} />
-            <Route path="audit" element={ph('Audit', 'audit', 'The Fund audit view.')} />
+            <Route path="intake" element={<Guard area="intake"><IntakeList /></Guard>} />
+            <Route path="intake/new" element={<Guard area="intake"><IntakeNew /></Guard>} />
+            <Route path="intake/:id" element={<Guard area="intake"><IntakeLoad /></Guard>} />
+            <Route path="applications" element={<Guard area="applications"><ApplicationsList /></Guard>} />
+            <Route path="applications/:id" element={<Guard area="applications"><ApplicationRecord /></Guard>} />
+            <Route path="applications/:id/:tab" element={<Guard area="applications"><ApplicationRecord /></Guard>} />
+            <Route path="declare/:id" element={<DeclarePage />} />
+            <Route path="assess" element={<Guard area="assess"><AssessList /></Guard>} />
+            <Route path="assess/:id" element={<Guard area="assess"><AssessPage /></Guard>} />
+            <Route path="board" element={<Guard area="board"><BoardSubmissions /></Guard>} />
+            <Route path="rounds" element={<RoundsList />} />
+            <Route path="rounds/:id" element={<RoundPage />} />
+            <Route path="register" element={<RegisterPage />} />
+            <Route path="projects" element={<ProjectsList />} />
+            <Route path="projects/:id" element={<ProjectPage />} />
+            <Route path="library" element={<LibraryPage />} />
+            <Route path="meetings" element={<MeetingsPage />} />
+            <Route path="me" element={<MePage />} />
+            <Route path="people" element={<PeoplePage />} />
+            <Route path="settings" element={<Guard area="settings"><SettingsPage /></Guard>} />
+            <Route path="audit" element={<Guard area="audit"><AuditPage /></Guard>} />
             <Route path="*" element={<Navigate to="/fund" replace />} />
           </Routes>
         </main>
       </div>
       {search && <FundSearch onClose={() => setSearch(false)} />}
+      <StepUpHost />
     </div>
   )
 }
