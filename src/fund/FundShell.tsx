@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import {
   BookOpen, CalendarRange, ChevronDown, ClipboardCheck, Files, FolderKanban, Home, Inbox, Landmark, ListChecks, Mic, Scale, Search, Send, Settings as Cog,
-  ShieldCheck, UserRound, Users,
+  ShieldCheck, UserRound, Users, MoreHorizontal, PieChart, HelpCircle,
 } from 'lucide-react'
 import { mutate, useStore } from '../store'
 import { fullName } from '../lib'
@@ -14,7 +14,8 @@ import type { FundCapName } from './types'
 import { DemoBar, ModuleSwitcher } from './modules'
 import { MODULES } from '../modules'
 import { ROLE_LABEL, STAGE_NAME, canSeeApplication, registerAccess, canSeeCard, fundRolesOf, missingAcks, useFund, useFundCan, useMeId, usePeople, useTasks } from './store'
-import FundHome from './pages/Home'
+import FundHome, { FundOverview } from './pages/Home'
+import HowPage from './pages/How'
 import FundTasks from './pages/Tasks'
 import AuditPage from './pages/Audit'
 import { IntakeList, IntakeLoad, IntakeNew } from './pages/Intake'
@@ -115,6 +116,46 @@ export default function FundShell() {
   const pitchBadge = tasks.filter(t => t.to?.startsWith('/fund/pitches')).length
   const roleLabel = fundRolesOf(id, f).map(r => ROLE_LABEL[r]).join(', ')
 
+  type NavKey = 'home' | 'tasks' | 'intake' | 'applications' | 'assess' | 'board' | 'pitches' | 'rounds' | 'overview' | 'register' | 'projects' | 'library' | 'meetings' | 'people' | 'me' | 'how' | 'settings' | 'audit'
+  const NAV: Record<NavKey, { to: string; icon: typeof Users; children: string; badge?: number; end?: boolean }> = {
+    home: { to: '/fund', icon: Home, children: 'Home', end: true },
+    tasks: { to: '/fund/tasks', icon: ListChecks, children: 'Tasks', badge: tasks.length },
+    intake: { to: '/fund/intake', icon: Inbox, children: 'Intake', badge: intakeWaiting },
+    applications: { to: '/fund/applications', icon: Files, children: 'Applications' },
+    assess: { to: '/fund/assess', icon: ClipboardCheck, children: 'My assessments', badge: toAssess },
+    board: { to: '/fund/board', icon: Send, children: 'Board submissions', badge: readyForBoard },
+    pitches: { to: '/fund/pitches', icon: Mic, children: 'Pitch sessions', badge: pitchBadge },
+    rounds: { to: '/fund/rounds', icon: CalendarRange, children: 'Rounds' },
+    overview: { to: '/fund/overview', icon: PieChart, children: 'Fund overview' },
+    register: { to: '/fund/register', icon: Scale, children: 'Register' },
+    projects: { to: '/fund/projects', icon: FolderKanban, children: 'Funded projects' },
+    library: { to: '/fund/library', icon: BookOpen, children: 'Council library', badge: acks },
+    meetings: { to: '/fund/meetings', icon: Landmark, children: 'Council meetings' },
+    people: { to: '/fund/people', icon: Users, children: 'People and terms' },
+    me: { to: '/fund/me', icon: UserRound, children: 'My details' },
+    how: { to: '/fund/how', icon: HelpCircle, children: 'How a grant is decided' },
+    settings: { to: '/fund/settings', icon: Cog, children: 'Settings' },
+    audit: { to: '/fund/audit', icon: ShieldCheck, children: 'Audit' },
+  }
+  // Each role sees the few pages it uses most; everything else it may open sits under More.
+  const allowed: NavKey[] = ['home', 'tasks',
+    ...(staff ? ['intake'] as NavKey[] : []), ...((staff || chair || liaison) ? ['applications'] as NavKey[] : []), ...(council ? ['assess'] as NavKey[] : []),
+    ...((staff || bridge) ? ['board'] as NavKey[] : []), ...((staff || council) ? ['pitches'] as NavKey[] : []), 'rounds', ...(staff ? ['overview'] as NavKey[] : []),
+    'register', 'projects', 'library', 'meetings', 'people', 'me', 'how',
+    ...((staff || chair || liaison) ? ['settings'] as NavKey[] : []), ...((can('fundManager') || chair) ? ['audit'] as NavKey[] : [])]
+  const want: NavKey[] = staff ? ['home', 'tasks', 'intake', 'applications', 'pitches', 'board', 'rounds', 'overview']
+    : chair ? ['home', 'tasks', 'assess', 'applications', 'pitches', 'meetings', 'library']
+    : council ? ['home', 'tasks', 'assess', 'pitches', 'meetings', 'library', 'me']
+    : liaison ? ['home', 'tasks', 'meetings', 'library', 'applications', 'me']
+    : bridge ? ['home', 'tasks', 'board', 'register', 'rounds']
+    : ['home', 'tasks', 'rounds', 'register']
+  const primary = want.filter(k => allowed.includes(k))
+  const more = allowed.filter(k => !primary.includes(k))
+  const moreBadge = more.reduce((n, k) => n + (NAV[k].badge || 0), 0)
+  const inMore = more.some(k => k !== 'home' && loc.pathname.startsWith(NAV[k].to))
+  const [moreOpen, setMoreOpen] = useState(inMore)
+  useEffect(() => { if (inMore) setMoreOpen(true) }, [inMore])
+
   const L = ({ to, icon: I, children, badge, end }: { to: string; icon: typeof Users; children: string; badge?: number; end?: boolean }) =>
     <NavLink to={to} end={end} className={({ isActive }) => (isActive ? 'on' : '')}><I size={17} />{children}{!!badge && <span className="badge">{badge}</span>}</NavLink>
 
@@ -127,24 +168,13 @@ export default function FundShell() {
           <ModuleSwitcher />
         </div>
         <nav className="nav" aria-label="Fund">
-          <L to="/fund" icon={Home} end>Home</L>
-          <L to="/fund/tasks" icon={ListChecks} badge={tasks.length}>Tasks</L>
-          {staff && <L to="/fund/intake" icon={Inbox} badge={intakeWaiting}>Intake</L>}
-          {(staff || chair || liaison) && <L to="/fund/applications" icon={Files}>Applications</L>}
-          {council && <L to="/fund/assess" icon={ClipboardCheck} badge={toAssess}>My assessments</L>}
-          {(staff || bridge) && <L to="/fund/board" icon={Send} badge={readyForBoard}>Board submissions</L>}
-          {(staff || council) && <L to="/fund/pitches" icon={Mic} badge={pitchBadge}>Pitch sessions</L>}
-          <L to="/fund/rounds" icon={CalendarRange}>Rounds</L>
-          <hr />
-          <L to="/fund/register" icon={Scale}>Register</L>
-          <L to="/fund/projects" icon={FolderKanban}>Funded projects</L>
-          <L to="/fund/library" icon={BookOpen} badge={acks}>Council library</L>
-          <L to="/fund/meetings" icon={Landmark}>Council meetings</L>
-          <L to="/fund/people" icon={Users}>People and terms</L>
-          <L to="/fund/me" icon={UserRound}>My details</L>
-          {(staff || chair || liaison || can('fundManager')) && <hr />}
-          {(staff || chair || liaison) && <L to="/fund/settings" icon={Cog}>Settings</L>}
-          {(can('fundManager') || chair) && <L to="/fund/audit" icon={ShieldCheck}>Audit</L>}
+          {primary.map(k => <L key={k} {...NAV[k]} />)}
+          {more.length > 0 && (
+            <details className="navmore" open={moreOpen} onToggle={e => setMoreOpen((e.target as HTMLDetailsElement).open)}>
+              <summary><MoreHorizontal size={17} />More{moreBadge ? <span className="badge">{moreBadge}</span> : null}</summary>
+              {more.map(k => <L key={k} {...NAV[k]} />)}
+            </details>
+          )}
         </nav>
         <div className="side-foot">Theatre for Every Child.</div>
       </aside>
@@ -185,6 +215,8 @@ export default function FundShell() {
             <Route path="people" element={<PeoplePage />} />
             <Route path="settings" element={<Guard area="settings"><SettingsPage /></Guard>} />
             <Route path="audit" element={<Guard area="audit"><AuditPage /></Guard>} />
+            <Route path="overview" element={<Guard area="intake"><FundOverview /></Guard>} />
+            <Route path="how" element={<HowPage />} />
             <Route path="*" element={<Navigate to="/fund" replace />} />
           </Routes>
         </main>
