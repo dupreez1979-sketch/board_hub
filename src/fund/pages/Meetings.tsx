@@ -4,7 +4,7 @@
 // excluded from an application discussed sees a line saying one item is not shown.
 import { useState } from 'react'
 import { Download } from 'lucide-react'
-import { fmtDate, fmtLongDate, fmtTime, todayISO } from '../../lib'
+import { daysUntil, fmtDate, fmtLongDate, fmtTime, todayISO } from '../../lib'
 import { toast } from '../../store'
 import { Check, Empty, Field, Modal, Page, Tag } from '../../ui'
 import type { CouncilMeeting, InviteReply } from '../types'
@@ -31,13 +31,15 @@ export default function MeetingsPage() {
   const iAmExpected = !!next && council && next.attendees.includes(me)
   const iConfirmed = !!next && confirmedFor(next, f).some(c => c.personId === me)
   const [confirming, setConfirming] = useState(false)
+  // Confirming interests becomes the main button only in the two weeks before the meeting.
+  const confirmSoon = !!next && daysUntil(next.meetingDate) <= 14
 
   return (
     <Page title="Council meetings" sub="The Children's Theatre Advisory Council meets after the pitch sessions to talk through applications the panels could not settle. The Council recommends; the Board decides."
       actions={<>
         {editor && <button className="btn ghost" onClick={() => setAdding(true)}>Record a past meeting</button>}
-        {editor && <button className={iAmExpected && !iConfirmed ? 'btn ghost' : 'btn'} onClick={() => setPlanning(true)}>Plan a meeting</button>}
-        {iAmExpected && !iConfirmed && <button className="btn" onClick={() => setConfirming(true)}>Confirm my interests</button>}
+        {editor && <button className={iAmExpected && !iConfirmed && confirmSoon ? 'btn ghost' : 'btn'} onClick={() => setPlanning(true)}>Plan a meeting</button>}
+        {iAmExpected && !iConfirmed && <button className={confirmSoon ? 'btn' : 'btn ghost'} title={confirmSoon ? undefined : `You can confirm any time before ${fmtLongDate(next!.meetingDate)}`} onClick={() => setConfirming(true)}>Confirm my interests</button>}
       </>}>
       <div className="stack">
         {next && (

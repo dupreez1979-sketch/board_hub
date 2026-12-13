@@ -1,12 +1,12 @@
 // Rounds for Development and Presentation, with their timelines, applications and
 // the envelope. Seed runs all year with no rounds.
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { fmtDate, todayISO } from '../../lib'
 import { Empty, Page, Tag } from '../../ui'
 import { useStore } from '../../store'
 import type { Round } from '../types'
 import { NotAvailable } from '../DeclarationGate'
-import { STAGE_NAME, STATE_LABEL, STATE_TONE, canSeeApplication, canSeeCard, declStatus, envelopePosition, finalRecommendation, money, useFund, useFundCan, useMeId } from '../store'
+import { missingAcks, STAGE_NAME, STATE_LABEL, STATE_TONE, canSeeApplication, canSeeCard, declStatus, envelopePosition, finalRecommendation, money, useFund, useFundCan, useMeId } from '../store'
 import { roundApps, setRoundStatus, stageList } from '../workflow'
 import { RoundTimeline } from './Home'
 
@@ -19,7 +19,7 @@ export function RoundsList() {
   const nav = useNavigate()
   const rounds = [...f.rounds].sort((a, b) => b.cutoffDate.localeCompare(a.cutoffDate))
   return (
-    <Page title="Rounds" sub="Development and Presentation requests are considered in rounds aligned to Board meetings. Seed runs all year, with no rounds. An expression of interest joins the round whose cut-off falls on or after the day it is loaded.">
+    <Page title="Rounds" sub={<>Development and Presentation requests are considered in rounds aligned to Board meetings. Seed runs all year, with no rounds. An expression of interest joins the round whose cut-off falls on or after the day it is loaded. <Link to="/fund/how">How a grant is decided</Link></>}>
       <div className="card flush pop">
         {rounds.length ? (
           <table className="tbl">
@@ -28,7 +28,7 @@ export function RoundsList() {
               {rounds.map(r => (
                 <tr key={r.id} className="click" onClick={() => nav(`/fund/rounds/${r.id}`)}>
                   <td className="bold">{r.name}</td><td className="small">{stageList(r.stages)}</td><td className="nowrap">{fmtDate(r.cutoffDate)}</td><td className="nowrap">{fmtDate(r.councilMeetingDate)}</td>
-                  <td className="nowrap">{fmtDate(r.boardMeetingDate)}</td><td className="nowrap">{fmtDate(r.applicantsToldBy)}</td><td className="num">{roundApps(r, f).length}</td>
+                  <td className="nowrap">{fmtDate(r.boardMeetingDate)}</td><td className="nowrap">{fmtDate(r.applicantsToldBy)}</td><td className="num">{roundApps(r, f).length + f.register.filter(x => x.roundId === r.id && !x.applicationId).length}</td>
                   <td><Tag tone={STATUS[r.status][0]}>{STATUS[r.status][1]}</Tag></td>
                 </tr>
               ))}
@@ -53,6 +53,8 @@ export function RoundPage() {
   const staff = can('fundStaff')
   // Council members see only applications assigned to them.
   const apps = roundApps(r, f).filter(a => canSeeCard(me, a, f, board))
+  const needAcks = missingAcks(me, f).length > 0
+  const decidedBefore = f.register.filter(x => x.roundId === r.id && !x.applicationId)
   const env = envelopePosition(f)
   const recommended = roundApps(r, f).filter(a => a.state === 'recommended').reduce((t, a) => t + (finalRecommendation(a.id, f)?.amount ?? 0), 0)
   const main = staff && r.status === 'open' ? { label: 'Close intake', run: () => setRoundStatus(r.id, 'assessing') }
@@ -63,7 +65,13 @@ export function RoundPage() {
       <div className="rechead"><Tag tone={STATUS[r.status][0]}>{STATUS[r.status][1]}</Tag>{r.status === 'open' && r.cutoffDate < todayISO() && <Tag tone="hot">Cut-off has passed</Tag>}</div>
       <div className="fund-cols">
         <div className="card flush pop">
-          <div className="card-h"><h3>Applications in this round</h3><span className="small muted">{apps.length}</span></div>
+          <div className="card-h"><h3>Applications in this round</h3><span className="small muted">{apps.length + decidedBefore.length}</span></div>
+          {decidedBefore.length > 0 && decidedBefore.map(x => (
+            <div key={x.id} className="lrow click" onClick={() => nav('/fund/register')}>
+              <div className="grow"><div className="bold applicant-text">{x.projectTitle}</div><div className="small muted applicant-text">{x.organisationName} · {STAGE_NAME[x.stage]} · decided {fmtDate(x.decisionDate)}, see the register</div></div>
+              <Tag tone={x.outcome === 'approved' ? 'teal' : x.outcome === 'deferred' ? 'yellow' : 'outline'}>{x.outcome === 'approved' ? `Approved ${money(x.amountApproved)}` : x.outcome === 'deferred' ? 'Deferred' : 'Declined'}</Tag>
+            </div>
+          ))}
           {apps.length ? (
             <table className="tbl">
               <thead><tr><th>Organisation and project</th><th>Stage</th><th className="num">Requested</th><th>State</th></tr></thead>
@@ -72,17 +80,17 @@ export function RoundPage() {
                   const open = canSeeApplication(me, a, f, board)
                   const out = ['step_out', 'excluded'].includes(declStatus(me, a, f))
                   return (
-                    <tr key={a.id} className="click" onClick={() => nav(open ? `/fund/applications/${a.id}` : `/fund/declare/${a.id}`)}>
+                    <tr key={a.id} className="click" onClick={() => nav(open ? `/fund/applications/${a.id}` : needAcks && !out ? '/fund/library' : `/fund/declare/${a.id}`)}>
                       <td><div className="bold applicant-text">{a.card.projectTitle}</div><div className="small muted applicant-text">{a.card.organisationName}</div></td>
-                      <td>{open ? STAGE_NAME[a.stage] : <span className="small muted">{out ? 'Not shown' : 'Declare to see'}</span>}</td>
+                      <td>{open ? STAGE_NAME[a.stage] : <span className="small muted">{out ? 'Not shown' : needAcks ? 'Read the Council documents first' : 'Declare to see'}</span>}</td>
                       <td className="num">{open ? money(a.amountRequested) : ''}</td>
-                      <td>{open ? <Tag tone={STATE_TONE[a.state]}>{STATE_LABEL[a.state]}</Tag> : out ? <Tag tone="outline">Stepped out</Tag> : <Tag tone="yellow">Declare to open</Tag>}</td>
+                      <td>{open ? <Tag tone={STATE_TONE[a.state]}>{STATE_LABEL[a.state]}</Tag> : out ? <Tag tone="outline">Stepped out</Tag> : needAcks ? <Tag tone="yellow">Acknowledge documents</Tag> : <Tag tone="yellow">Declare to open</Tag>}</td>
                     </tr>
                   )
                 })}
               </tbody>
             </table>
-          ) : <Empty title="No applications yet">Applications loaded before the cut-off join this round.</Empty>}
+          ) : decidedBefore.length ? null : <Empty title="No applications yet">Applications loaded before the cut-off join this round.</Empty>}
         </div>
         <div className="stack">
           <div className="card flush pop"><div className="card-h"><h3>Timeline</h3></div><RoundTimeline r={r} /></div>

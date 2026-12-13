@@ -8,7 +8,7 @@ import type {
   StageSettings, StandingInterest, PitchSession, PitchSlot, FundLetter, LetterCode, EligibilityDeclaration, AccessRequest,
 } from './types'
 import { conversationName, fillTemplate, templateFor } from './letters'
-import { fmtDate } from '../lib'
+import { addDays, fmtDate } from '../lib'
 
 // ---------- people ----------
 const FP = (id: string, firstName: string, lastName: string, position: string): FundPerson =>
@@ -559,10 +559,10 @@ export const decisions: FundDecision[] = [
 ]
 
 export const register: RegisterEntry[] = [
-  { id: 're1', registerNo: 'FD-2026-001', reference: 'EOI-2026-0001', organisationName: 'Paper Boat Collective Inc', projectTitle: 'The Lighthouse Keeper\'s Cat', stage: 'development', amountRequested: 60000,
+  { id: 're1', roundId: 'r_2026_p', registerNo: 'FD-2026-001', reference: 'EOI-2026-0001', organisationName: 'Paper Boat Collective Inc', projectTitle: 'The Lighthouse Keeper\'s Cat', stage: 'development', amountRequested: 60000,
     councilRecommendation: 'Fund $55,000 (partial)', councilRecommendationDate: '2026-08-06', outcome: 'approved', amountApproved: 55000, conditionsSummary: 'None', decisionMethod: 'board_meeting', decisionDate: '2026-08-19',
     councilDeclarationsSummary: 'Three members declared no conflict.', differsFromRecommendation: false, reasonsPublic: decisions[0].reasonsPublic, applicantNotifiedAt: '2026-08-21T10:00:00', source: 'board_hub' },
-  { id: 're2', registerNo: 'FD-2026-002', reference: 'EOI-2026-0004', organisationName: 'Coorong Sky Players Inc', projectTitle: 'Pelican Song', stage: 'presentation', amountRequested: 40000,
+  { id: 're2', roundId: 'r_2026_p', registerNo: 'FD-2026-002', reference: 'EOI-2026-0004', organisationName: 'Coorong Sky Players Inc', projectTitle: 'Pelican Song', stage: 'presentation', amountRequested: 40000,
     councilRecommendation: 'Do not fund', councilRecommendationDate: '2026-08-06', outcome: 'declined', amountApproved: 0, conditionsSummary: '', decisionMethod: 'board_meeting', decisionDate: '2026-08-19',
     councilDeclarationsSummary: 'Three members declared no conflict. One member stepped out (close relationship).', differsFromRecommendation: false,
     reasonsPublic: 'The Board adopted the Council\'s reasons: venues and touring partners were not yet in place.', applicantNotifiedAt: '2026-08-22T10:00:00', source: 'board_hub' },
@@ -609,7 +609,8 @@ export const library: LibraryDoc[] = [
 ]
 
 const ackAll = (personId: string, at: string, except: string[] = []): Acknowledgement[] =>
-  library.filter(d => d.requiresAck && !except.includes(d.id)).map(d => ({ personId, docId: d.id, version: d.version, at }))
+  // Nobody acknowledges a document before it was uploaded: take the later of the two, plus a day.
+  library.filter(d => d.requiresAck && !except.includes(d.id)).map(d => ({ personId, docId: d.id, version: d.version, at: at > d.uploadedAt ? at : `${addDays(d.uploadedAt.slice(0, 10), 1)}T10:00:00` }))
 export const acknowledgements: Acknowledgement[] = [
   ...ackAll('f_tomas', '2026-06-02T10:00:00'), ...ackAll('f_ada', '2026-06-04T10:00:00'), ...ackAll('f_lewis', '2026-06-05T10:00:00'),
   ...ackAll('f_hana', '2026-09-02T10:00:00', ['lib_guide']), ...ackAll('p_d2', '2026-06-10T10:00:00'),

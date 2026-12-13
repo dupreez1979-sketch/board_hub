@@ -174,7 +174,7 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .modal-b { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
 .modal-f { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 20px 20px; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
-.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 300; background: var(--ink); color: var(--cream); padding: 12px 18px; border-radius: var(--r-md); border: 0; box-shadow: 0 8px 24px rgba(7, 59, 76, 0.25); font-weight: 600; animation: rise var(--sweep); }
+.toast { position: fixed; bottom: 24px; right: 24px; max-width: min(440px, calc(100vw - 48px)); z-index: 300; background: var(--ink); color: var(--cream); padding: 12px 18px; border-radius: var(--r-md); border: 0; box-shadow: 0 8px 24px rgba(7, 59, 76, 0.25); font-weight: 600; animation: rise var(--sweep); }
 
 /* rich text */
 .rt { border: 1px solid var(--edge); border-radius: var(--r-md); overflow: hidden; background: var(--paper); }
@@ -465,3 +465,5 @@ h2.h3 { font-size: 16px; font-weight: 700; letter-spacing: normal; line-height: 
 .modlist small { display: block; font-size: 12px; color: var(--ink-soft); line-height: 1.3; }
 .side-brand .modname-d { display: block; font-size: 12px; font-weight: 500; color: rgba(255, 248, 231, 0.75); margin-top: 2px; }
 .modlabel { display: inline-block; font-size: 12px; font-weight: 600; border-left: 3px solid; padding: 0 0 0 7px; margin-bottom: 6px; }
+.demo-bar .demo-role { font-size: 12px; opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1 1 auto; }
+.demo-bar > span:not(.demo-role), .demo-bar > button { white-space: nowrap; flex: none; }

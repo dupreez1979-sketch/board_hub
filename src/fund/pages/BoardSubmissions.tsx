@@ -68,7 +68,7 @@ export default function BoardSubmissions() {
   }
 
   return (
-    <Page title="Board submissions" sub="The Board decides every grant. Fund staff prepare each recommendation and mark it ready; the company secretary sends it to the Board, as a vote between meetings or an item at the next meeting."
+    <Page title="Board submissions" sub={<>The Board decides every grant. Fund staff prepare each recommendation and mark it ready; the company secretary sends it to the Board, as a vote between meetings or an item at the next meeting. <Link to="/fund/how">How a grant is decided</Link></>}
       actions={main && <button className="btn" onClick={main.run}>{main.label}</button>}>
       <div className="fund-cols">
         <div className="stack">

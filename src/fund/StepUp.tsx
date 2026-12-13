@@ -7,6 +7,9 @@ import { Modal } from '../ui'
 let lastCodeAt = 0
 let ask: (() => Promise<boolean>) | null = null
 
+/** Prototype only: after switching person in the demo bar, treat the code as just entered (15 minutes). */
+export const skipStepUpAfterSwitch = () => { lastCodeAt = Date.now() }
+
 /** Resolve true if a code was entered in the last 15 minutes, otherwise ask for one. */
 export const stepUp = (): Promise<boolean> =>
   Date.now() - lastCodeAt < 15 * 60000 ? Promise.resolve(true) : ask?.() ?? Promise.resolve(true)

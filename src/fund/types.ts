@@ -332,6 +332,8 @@ export interface RegisterEntry {
   id: string
   registerNo: string
   applicationId?: string
+  /** Round the decision belonged to, for decisions with no application record here. */
+  roundId?: string
   reference: string
   organisationName: string
   projectTitle: string

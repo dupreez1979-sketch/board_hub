@@ -1,5 +1,6 @@
 // Applications list with filters. Before declaring on an application, a person
 // sees only its card (organisation and project title) in this list.
+import { nextStep } from '../journey'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { fmtDate } from '../../lib'
@@ -82,7 +83,7 @@ export default function ApplicationsList() {
                     <td className="small">{open ? (f.rounds.find(r => r.id === a.roundId)?.name ?? <span className="muted">None</span>) : ''}</td>
                     <td>{open ? <Tag tone={STATE_TONE[a.state]}>{STATE_LABEL[a.state]}</Tag> : <Tag tone={DECL_TAG[ds]?.[0] ?? 'yellow'}>{DECL_TAG[ds]?.[1] ?? 'Declare to open'}</Tag>}
                       {open && a.clockPaused && <div className="tiny muted">Clock paused</div>}</td>
-                    <td className="small nowrap">{open && a.fitReplyDueOn && ['received', 'screening'].includes(a.state) ? `Reply by ${fmtDate(a.fitReplyDueOn)}` : ''}</td>
+                    <td className="small">{open ? (nextStep(a, f).by ?? <span className="muted">No date yet</span>) : ''}</td>
                   </tr>
                 )
               })}

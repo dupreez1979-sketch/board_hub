@@ -122,7 +122,7 @@ function GateFrame({ title, sub, card, reference, version, children }: { title: 
 
 /** Not assigned, or no such application: the same message, so nothing leaks. */
 export function NotAvailable() {
-  return <div className="card pop"><Empty title="Not available" action={<Link className="btn ghost small" to="/fund">Back to Fund home</Link>}>This record does not exist or is not available to you.</Empty></div>
+  return <div className="card pop"><Empty title="Not available" action={<Link className="btn ghost small" to="/fund">Back to Fund home</Link>}>Either the link is wrong or this record is not open to you. For privacy, the Hub does not say which. If you expected to see it, ask Fund staff.</Empty></div>
 }
 
 /**

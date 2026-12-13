@@ -4,7 +4,7 @@ import { Fragment, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ExternalLink } from 'lucide-react'
 import { fmtDate, fmtDateTime } from '../../lib'
-import { Empty, Field, Modal, Page, Tabs, Tag } from '../../ui'
+import { Empty, Field, Modal, Page, Tabs, Tag, confirmDialog } from '../../ui'
 import type { ConflictCategory, DeclChoice, FundStage, IntakeSubmission } from '../types'
 import { DeclarationCardView, DeclarationForm, IntakeGate, NotAvailable, resolverFor } from '../DeclarationGate'
 import { stepUp } from '../StepUp'
@@ -93,7 +93,9 @@ function LoadScreen({ it }: { it: IntakeSubmission }) {
   const mergeTargets = [...new Map([...h.sameTitleApps, ...h.orgApps].map(a => [a.id, a])).values()].filter(a => !['closed', 'withdrawn', 'approved', 'declined'].includes(a.state))
   const field = (l: string) => it.payload.find(p => p.label === l)?.value
 
-  const accept = async () => { if (!(await stepUp())) return; const appId = loadIntake(it.id, 'accept', { stage, amount }); if (appId) nav(`/fund/applications/${appId}`) }
+  const accept = async () => {
+    if (!(await confirmDialog('Accept this expression of interest?', `It becomes a ${STAGE_NAME[stage]} application for ${money(amount)} and screening starts. The first reply to the applicant is then due.`, 'Yes, accept'))) return
+    if (!(await stepUp())) return; const appId = loadIntake(it.id, 'accept', { stage, amount }); if (appId) nav(`/fund/applications/${appId}`) }
   const merge = async () => { if (!mergeInto || !(await stepUp())) return; if (mergeIntake(it.id, mergeInto)) { setModal(''); nav(`/fund/applications/${mergeInto}`) } }
   const discard = async () => { if (!reason || !(await stepUp())) return; if (loadIntake(it.id, 'discard', { discardReason: reason })) { setModal(''); nav('/fund/intake') } }
 

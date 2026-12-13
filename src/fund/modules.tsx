@@ -10,6 +10,7 @@ import { ACCESS_LABEL, fullName } from '../lib'
 import type { Person } from '../types'
 import type { Module } from './types'
 import { ROLE_LABEL, fundRolesOf, hasModule, useFund, useMeId } from './store'
+import { skipStepUpAfterSwitch } from './StepUp'
 
 /** Hook: does the current user hold a module? */
 export function useHasModule() {
@@ -90,6 +91,26 @@ function labelFor(p: Person | { id: string; firstName: string; lastName: string 
   return `${fullName(board)} (${boardLabel}${roles.length ? `; Fund: ${roles.join(', ')}` : ''})`
 }
 
+type Who = { id: string; firstName: string; lastName: string; board?: Person }
+
+/** One line on what this person does, and what to try first, for the demo bar. */
+function describe(w: Who): { line: string; tryThis: string } {
+  const roles = fundRolesOf(w.id)
+  const b = w.board
+  if (b?.access === 'secretary' && roles.length) return { line: 'Company secretary: sends Fund items to the Board and records its decisions. Also has Fund staff access.', tryThis: 'open Board submissions' }
+  if (roles.includes('fund_manager')) return { line: 'Runs the Fund day to day: intake, screening, panels and Board submissions.', tryThis: 'open Intake and load an expression of interest' }
+  if (roles.includes('fund_officer') && b?.access === 'secretary') return { line: 'Company secretary: sends Fund items to the Board and records its decisions. Also a Fund officer.', tryThis: 'open Board submissions' }
+  if (roles.includes('fund_officer')) return { line: 'Supports the Fund manager with intake and records.', tryThis: 'open Intake' }
+  if (roles.includes('council_chair')) return { line: 'Chairs the Council: assesses, resolves conflicts and finalises recommendations.', tryThis: 'finalise a recommendation from Tasks' }
+  if (roles.includes('council_member')) return { line: 'Council member: declares interests, then scores and recommends.', tryThis: 'open a task and declare your interests' }
+  if (roles.includes('board_liaison')) return { line: 'Director who attends Council meetings as a link to the Board, without assessing.', tryThis: 'open Council meetings' }
+  if (b?.access === 'secretary') return { line: 'Company secretary: runs Board meetings and papers.', tryThis: 'open Board submissions' }
+  if (b?.access === 'chair') return { line: 'Chairs the Board.', tryThis: 'check the dashboard for votes and papers' }
+  if (b?.boardMember) return { line: 'Director: reads papers, votes and declares interests.', tryThis: 'check the dashboard for open votes' }
+  if (b?.access === 'administrator') return { line: 'Runs the Hub for the company: people, settings and meetings.', tryThis: 'open People' }
+  return { line: 'Company staff with access to some Board material.', tryThis: 'open the dashboard' }
+}
+
 /** The prototype's yellow bar: "Viewing as" picker and "Reset sample data". Used by both shells. */
 export function DemoBar() {
   const id = useMeId()
@@ -99,23 +120,43 @@ export function DemoBar() {
   const has = useHasModule()
   const nav = useNavigate()
   const loc = useLocation()
+  const everyone: Who[] = [...boardPeople.map(p => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, board: p })), ...fundPeople.map(p => ({ id: p.id, firstName: p.firstName, lastName: p.lastName }))]
+  const groupOf = (w: Who) => {
+    const r = fundRolesOf(w.id)
+    if (w.board?.boardMember) return 'Board'
+    if (w.board) return 'Company staff'
+    if (r.includes('fund_manager') || r.includes('fund_officer')) return 'Fund staff'
+    return 'Council'
+  }
+  const GROUPS = ['Board', 'Company staff', 'Fund staff', 'Council']
+  const me = everyone.find(w => w.id === id)
   const pick = (next: string) => {
+    const w = everyone.find(x => x.id === next)
     mutate(st => { st.userId = next })
+    skipStepUpAfterSwitch()
     nav(homeFor(m => has(m, next), moduleForPath(loc.pathname)))
+    if (w) {
+      const roles = fundRolesOf(w.id).map(r => ROLE_LABEL[r])
+      const role = w.board ? `${ACCESS_LABEL[w.board.access]}${roles.length ? `; ${roles.join(', ')}` : ''}` : roles.join(', ')
+      toast(`Now viewing as ${w.firstName} ${w.lastName}, ${role.toLowerCase()}. Try: ${describe(w).tryThis}.`)
+    }
   }
   return (
     <div className="demo-bar">
       <span>Prototype with sample data.</span>
       <span className="row" style={{ gap: 6 }}>Viewing as
         <select value={id} onChange={e => pick(e.target.value)} style={{ width: 'auto', maxWidth: 460, padding: '2px 6px', fontSize: 12, fontWeight: 600 }} aria-label="View as another person">
-          <optgroup label="Governance (some also use the Fund)">
-            {boardPeople.map(p => <option key={p.id} value={p.id}>{labelFor(p, p)}</option>)}
-          </optgroup>
-          <optgroup label="Children's Theatre Investment Fund only">
-            {fundPeople.map(p => <option key={p.id} value={p.id}>{labelFor(p)}</option>)}
-          </optgroup>
+          {GROUPS.map(g => {
+            const list = everyone.filter(w => groupOf(w) === g)
+            return list.length ? (
+              <optgroup key={g} label={g}>
+                {list.map(w => <option key={w.id} value={w.id}>{w.board ? labelFor(w.board, w.board) : labelFor(w)}</option>)}
+              </optgroup>
+            ) : null
+          })}
         </select>
       </span>
+      {me && <span className="demo-role">{describe(me).line}</span>}
       <button className="link tiny right" onClick={async () => {
         if (!(await confirmDialog('Reset the sample data?', 'Every change made in this prototype (meetings, people, documents, votes, notes and Fund records) will be lost, and the original sample data will be loaded again.', 'Reset sample data'))) return
         resetDemo(); nav(MODULES[moduleForPath(loc.pathname)].home); toast('Sample data reset')

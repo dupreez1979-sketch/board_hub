@@ -25,7 +25,7 @@ const d = (iso: string) => new Date(iso.length === 10 ? iso + 'T00:00:00' : iso)
 export const fmtDate = (iso?: string) => (iso ? d(iso).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) : '')
 export const fmtLongDate = (iso?: string) => (iso ? d(iso).toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '')
 export const fmtDateTime = (iso?: string) =>
-  iso ? d(iso).toLocaleString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''
+  iso ? d(iso).toLocaleString('en-AU', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', ...(iso.length > 10 ? { timeZone: 'Australia/Sydney' } : {}) }) : ''
 export const monthShort = (iso: string) => d(iso).toLocaleDateString('en-AU', { month: 'short' })
 export const dayNum = (iso: string) => d(iso).getDate()
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']

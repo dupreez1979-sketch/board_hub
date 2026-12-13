@@ -66,7 +66,7 @@ const initialFund = (): FundState => structuredClone({
   eligibilityDeclarations: seed.eligibilityDeclarations, accessRequests: seed.accessRequests,
 })
 
-export const useFund = create<FundState>()(persist(() => initialFund(), { name: 'board-hub-fund-prototype-v6' }))
+export const useFund = create<FundState>()(persist(() => initialFund(), { name: 'board-hub-fund-prototype-v7' }))
 export const mutateFund = (fn: (s: FundState) => void) => useFund.setState(produce(fn) as (s: FundState) => FundState)
 export const getFund = () => useFund.getState()
 export const resetFund = () => useFund.setState(initialFund())

@@ -39,7 +39,6 @@ export default function Dashboard() {
   const s = useStore()
   const nav = useNavigate()
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming')
-  const [side, setSide] = useState<'actions' | 'sign' | 'votes'>('actions')
   const mine = s.meetings.filter(m => canSeeMeeting(me, m) || m.createdBy === me.id)
   const upcoming = mine.filter(m => !isPast(m)).sort((a, b) => a.date.localeCompare(b.date))
   const past = mine.filter(isPast).sort((a, b) => b.date.localeCompare(a.date))
@@ -47,6 +46,8 @@ export default function Dashboard() {
   const toSign = s.files.filter(f => f.sign?.status === 'pending' && f.sign.signers.includes(me.id) && !f.sign.signed.includes(me.id))
   const votes = s.resolutions.filter(r => r.status === 'voting' && r.voters.includes(me.id) && !r.ballots.some(b => b.person === me.id))
   const meetingVotes = openMeetingVotes(s, me)
+  // Open the first side tab that has something in it.
+  const [side, setSide] = useState<'actions' | 'sign' | 'votes'>(() => actions.length ? 'actions' : toSign.length ? 'sign' : votes.length || meetingVotes.length ? 'votes' : 'actions')
   // terms ending in the next six weeks, and terms that ended in the last six weeks for people still on the board
   const ending = can(me, 'admin') ? s.people.filter(p => p.tenureEnd && p.boardMember && !p.removed && Math.abs(daysUntil(p.tenureEnd)) <= 42) : []
 
