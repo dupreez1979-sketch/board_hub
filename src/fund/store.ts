@@ -86,7 +86,7 @@ export function lookupPerson(id?: string, board = getBoard().people, fundPeople 
   if (b) return { id: b.id, firstName: b.firstName, lastName: b.lastName, position: b.position, email: b.email, board: b }
   return fundPeople.find(p => p.id === id)
 }
-export const nameOf = (id?: string) => (id === 'system' ? 'Board Hub' : fullName(lookupPerson(id) as Person | undefined))
+export const nameOf = (id?: string) => (id === 'system' ? 'The Initiative Hub' : fullName(lookupPerson(id) as Person | undefined))
 
 /** Hook that returns a lookup kept in step with both stores. */
 export function usePeople() {
@@ -964,7 +964,7 @@ export function requestCouncilMember(o: Omit<AccessRequest, 'id' | 'requestedBy'
   return true
 }
 
-/** A funded project the Board approved before Board Hub, recorded by hand from the Board record. */
+/** A funded project the Board approved before the Initiative Hub, recorded by hand from the Board record. */
 export function addProjectRecord(o: { organisationId: string; projectTitle: string; stage: FundStage; amountApproved: number; approvedOn: string; boardRef: string; fundingSource: string }): string | false {
   const me = meId(), f = getFund()
   if (!fundCan(me, 'fundStaff', f)) return refuse('Only Fund staff add project records.')

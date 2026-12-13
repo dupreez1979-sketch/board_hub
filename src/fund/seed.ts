@@ -451,7 +451,7 @@ export const register: RegisterEntry[] = [
     councilRecommendation: 'Do not fund', councilRecommendationDate: '2026-08-06', outcome: 'declined', amountApproved: 0, conditionsSummary: '', decisionMethod: 'board_meeting', decisionDate: '2026-08-19',
     councilDeclarationsSummary: 'Three members declared no conflict. One member stepped out (close relationship).', differsFromRecommendation: false,
     reasonsPublic: 'The Board adopted the Council\'s reasons: venues and touring partners were not yet in place.', applicantNotifiedAt: '2026-08-22T10:00:00', source: 'board_hub' },
-  // Grants the Board made before Board Hub, recorded by hand from the certified minutes.
+  // Grants the Board made before the Initiative Hub, recorded by hand from the certified minutes.
   { id: 're_m1', registerNo: 'MR-2026-01', reference: 'Manual record', organisationName: 'Mallee Moon Theatre Inc', projectTitle: 'The Night the Silos Sang', stage: 'presentation', amountRequested: 45000,
     councilRecommendation: 'Fund $42,000 (partial)', councilRecommendationDate: '2026-04-02', outcome: 'approved', amountApproved: 42000, conditionsSummary: 'Touring dates confirmed before payment', decisionMethod: 'board_meeting', decisionDate: '2026-04-15',
     councilDeclarationsSummary: 'Recorded by hand from the certified minute. Council declarations held on the paper file.', differsFromRecommendation: false,

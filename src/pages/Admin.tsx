@@ -144,8 +144,8 @@ export function SettingsPage() {
             <Field label="Country"><select value={st.country} onChange={e => set('country', e.target.value)}>{[...new Set([...COUNTRIES, st.country])].map(c => <option key={c}>{c}</option>)}</select></Field>
             <Field label="Document language"><select value={st.pdfLanguage} onChange={e => set('pdfLanguage', e.target.value)}>{[...new Set([...LANGUAGES, st.pdfLanguage])].map(c => <option key={c}>{c}</option>)}</select></Field>
           </div>
-          <p className="tiny muted">Country and document language are recorded for the documents Board Hub produces. In this prototype every document is written in Australian English.</p>
-          <div className="row"><img src="/logos/initiative-pink.png" alt="" style={{ height: 48 }} /><span className="small muted">Logo used on document covers. Changing the logo is not part of this prototype.</span></div>
+          <p className="tiny muted">Country and document language are recorded for the documents the Initiative Hub produces. In this prototype every document is written in Australian English.</p>
+          <div className="row"><img src={import.meta.env.BASE_URL + 'logos/initiative-pink.png'} alt="" style={{ height: 48 }} /><span className="small muted">Logo used on document covers. Changing the logo is not part of this prototype.</span></div>
         </>}
         {tab === 'voting' && <>
           <h2 className="h3">Meetings</h2>
@@ -162,7 +162,7 @@ export function SettingsPage() {
         </>}
         {tab === 'security' && <>
           <Check checked={st.requireMfa} onChange={() => toast('Two-step sign-in is required by the security plan and cannot be turned off')}><b>Require two-step sign-in for everyone.</b> An authenticator app code is needed at every sign in.</Check>
-          <Num label="Sign out after inactivity" hint="Anyone who does nothing in Board Hub for this long is signed out." value={st.sessionTimeoutMins} min={5} max={240} onChange={v => set('sessionTimeoutMins', v)} suffix="minutes" />
+          <Num label="Sign out after inactivity" hint="Anyone who does nothing in the Initiative Hub for this long is signed out." value={st.sessionTimeoutMins} min={5} max={240} onChange={v => set('sessionTimeoutMins', v)} suffix="minutes" />
           <Check checked={st.allowDownload} onChange={v => set('allowDownload', v)}><b>Allow downloads and printing.</b> Everyone who can open a pack or document, administrators included, can download and print it. When this is off, only spreadsheets shared for distribution can be downloaded. Every download and print is logged.</Check>
           <Check checked={st.watermark} onChange={v => set('watermark', v)}><b>Watermark documents.</b> Every page, on screen, printed or downloaded, carries the name of the person and the date and time they opened it.</Check>
           <Check checked={st.destroyNotes} onChange={v => set('destroyNotes', v)}><b>Destroy private notes when minutes are confirmed.</b> Personal annotations on the pack are deleted once the minutes are the official record.</Check>

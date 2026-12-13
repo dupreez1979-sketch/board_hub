@@ -200,7 +200,7 @@ export function BetweenDetail() {
             <p className="tiny muted">Voters and the organiser are emailed when a comment is posted.</p></div>}
           {emails.length > 0 && <div className="card flush"><div className="card-h"><h2 className="h3">Email history</h2></div>
             <table className="tbl"><thead><tr><th>Email</th><th>Sent</th><th>Recipients</th></tr></thead><tbody>
-              {emails.map(e => { const n = (st: string) => e.recipients.filter(x => x.status === st).length; return <tr key={e.id}><td><div className="bold small">{e.type}</div><div className="tiny muted">{e.sender === 'system' ? 'Sent by Board Hub automatically' : `Sent by ${fullName(s.people.find(p => p.id === e.sender))}`}</div></td><td className="small nowrap">{fmtDateTime(e.at)}</td>
+              {emails.map(e => { const n = (st: string) => e.recipients.filter(x => x.status === st).length; return <tr key={e.id}><td><div className="bold small">{e.type}</div><div className="tiny muted">{e.sender === 'system' ? 'Sent by the Initiative Hub automatically' : `Sent by ${fullName(s.people.find(p => p.id === e.sender))}`}</div></td><td className="small nowrap">{fmtDateTime(e.at)}</td>
                 <td className="small">{e.recipients.length} · {n('Opened') + n('Clicked')} opened · {n('Clicked')} clicked{n('Bounced') ? ` · ${n('Bounced')} bounced` : ''}</td></tr> })}</tbody></table></div>}
         </div>
         {!report && !draft && <div className="card stack">

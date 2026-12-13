@@ -51,7 +51,7 @@ function PersonForm({ person, onClose }: { person: Person; onClose: () => void }
     if (losesVote) withdrawVotingRights(rec.id)
     if (isNew) {
       log('People', `Added ${fullName(rec)} as ${ACCESS_LABEL[rec.access]}${rec.boardMember ? ', board member' : ''}`, rec.id)
-      if (invite) { sendEmail('Invitation', [rec.id], 'You have been invited to Board Hub. Set a password and turn on two-step sign-in to get started.'); log('People', `Sent an invitation to ${fullName(rec)}`, rec.id) }
+      if (invite) { sendEmail('Invitation', [rec.id], 'You have been invited to the Initiative Hub. Set a password and turn on two-step sign-in to get started.'); log('People', `Sent an invitation to ${fullName(rec)}`, rec.id) }
     } else {
       const changes: string[] = []
       if (fullName(person) !== fullName(rec)) changes.push(`name from ${fullName(person)} to ${fullName(rec)}`)
@@ -114,7 +114,7 @@ export function People() {
   const invite = (p: Person) => {
     const kind = p.invited === 'active' ? 'Password reset' : 'Invitation'
     if (p.invited === 'not_invited') mutate(st => { st.people.find(y => y.id === p.id)!.invited = 'invited' })
-    sendEmail(kind, [p.id], p.invited === 'active' ? 'Use this link to choose a new password.' : 'You have been invited to Board Hub.')
+    sendEmail(kind, [p.id], p.invited === 'active' ? 'Use this link to choose a new password.' : 'You have been invited to the Initiative Hub.')
     log('People', p.invited === 'active' ? `Sent a password reset to ${fullName(p)}` : `${p.invited === 'invited' ? 'Resent' : 'Sent'} an invitation to ${fullName(p)}`, p.id)
   }
   const transfer = async (p: Person) => {

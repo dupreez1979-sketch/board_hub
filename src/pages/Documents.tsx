@@ -419,7 +419,7 @@ export function SignPage() {
           {Array.from({ length: pages }, (_, pi) => { const page = pi + 1; return (
             <div key={page} className="sheet" onClick={e => place(e, page)} style={{ cursor: setup && signer ? 'copy' : undefined }} aria-label={`Page ${page} of ${pages}`}>
               <div style={{ pointerEvents: 'none' }}>
-                {page === 1 && <><img src="/logos/initiative-pink.png" alt="" style={{ height: 52 }} />
+                {page === 1 && <><img src={import.meta.env.BASE_URL + 'logos/initiative-pink.png'} alt="" style={{ height: 52 }} />
                   <div className="doc-title" style={{ fontSize: 26 }}>{f.name.replace(/\.[a-z]+$/i, '')}</div>
                   <p className="small muted">Preview page. The uploaded document appears here in full once file storage is connected.</p></>}
                 {Array.from({ length: page === 1 ? 20 : 26 }, (_, i) => <div key={i} className="skel" style={{ width: `${[100, 96, 99, 91, 100, 62][i % 6]}%`, marginBottom: i % 6 === 5 ? 26 : 11 }} />)}

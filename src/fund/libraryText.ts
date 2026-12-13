@@ -31,7 +31,7 @@ export const LIBRARY_TEXT: Record<string, { heading: string; body: string }[]> =
     { heading: 'Using the criteria', body: 'Development and Presentation applications are scored from 1 to 5 against each criterion in the criteria version fixed on the application. Each score has a description. Choose the one that best fits and add a short comment.' },
     { heading: 'Seed', body: 'Seed applications are not scored. Choose Recommend, Do not recommend or More information needed, and give your reasons.' },
     { heading: 'Independence', body: 'Assess on your own. You see the other members\' views only after you submit yours.' },
-    { heading: 'The rule result', body: 'Board Hub works out the rule result from the stage settings. The Council chair finalises the recommendation and must give a reason if it differs from the rule result.' },
+    { heading: 'The rule result', body: 'The Initiative Hub works out the rule result from the stage settings. The Council chair finalises the recommendation and must give a reason if it differs from the rule result.' },
   ],
   lib_guidelines: [
     { heading: 'Who can apply', body: 'Incorporated organisations and statutory bodies with an ABN, making theatre for children aged 0 to 12 in Australia.' },

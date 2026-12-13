@@ -117,10 +117,11 @@ export default function FundShell() {
 
   return (
     <div className="shell fund-shell">
-      <aside className="side">
+      <aside className="side fund">
         <div className="side-brand">
-          <img src="/logos/initiative-cream.png" alt="National Children's Theatre Initiative" />
-          <div className="app fund">Children's Theatre Investment Fund</div>
+          <img src={import.meta.env.BASE_URL + 'logos/initiative-cream.png'} alt="National Children's Theatre Initiative" />
+          <div className="app">The Initiative Hub</div>
+          <div className="modname">Fund<span>Children's Theatre Investment Fund</span></div>
           <ModuleSwitcher />
         </div>
         <nav className="nav" aria-label="Fund">

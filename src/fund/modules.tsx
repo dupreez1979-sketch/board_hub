@@ -33,14 +33,14 @@ export function RequireModule({ module, children }: { module: Module; children: 
   return <div className="empty" style={{ padding: 80 }}><h3>No access</h3><div>Your account has no module access. Contact the company secretary.</div></div>
 }
 
-/** Board / Fund switcher, shown only to people who hold both modules. */
+/** Governance / Fund switcher, shown only to people who hold both modules. */
 export function ModuleSwitcher() {
   const has = useHasModule()
   const inFund = useLocation().pathname.startsWith('/fund')
   if (!has('board') || !has('fund')) return null
   return (
     <nav className="modswitch" aria-label="Switch module">
-      <Link to="/" className={inFund ? '' : 'on'} aria-current={inFund ? undefined : 'true'}>Board</Link>
+      <Link to="/" className={inFund ? '' : 'on'} aria-current={inFund ? undefined : 'true'}>Governance</Link>
       <Link to="/fund" className={inFund ? 'on' : ''} aria-current={inFund ? 'true' : undefined}>Fund</Link>
     </nav>
   )
@@ -72,7 +72,7 @@ export function DemoBar() {
       <span>Prototype with sample data.</span>
       <span className="row" style={{ gap: 6 }}>Viewing as
         <select value={id} onChange={e => pick(e.target.value)} style={{ width: 'auto', maxWidth: 460, padding: '2px 6px', fontSize: 12, fontWeight: 600 }} aria-label="View as another person">
-          <optgroup label="Board (some also use the Fund)">
+          <optgroup label="Governance (some also use the Fund)">
             {boardPeople.map(p => <option key={p.id} value={p.id}>{labelFor(p, p)}</option>)}
           </optgroup>
           <optgroup label="Children's Theatre Investment Fund only">

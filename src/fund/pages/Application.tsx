@@ -417,7 +417,7 @@ function RecommendationTab({ app }: { app: FundApplication }) {
       <div className="card pop stack tight">
         <div className="spread"><div className="bold">Rule result: {rr.summary}</div><Tag tone={RR_TAG[rr.outcome][0]}>{RR_TAG[rr.outcome][1]}</Tag></div>
         <div className="small">{ruleText(st, criteriaFor(app, f).scaleMax)}</div>
-        <span className="small muted">Worked out by Board Hub from {STAGE_NAME[app.stage]} settings version {st.version}, fixed when the application was received. Nobody types the rule result.</span>
+        <span className="small muted">Worked out by the Initiative Hub from {STAGE_NAME[app.stage]} settings version {st.version}, fixed when the application was received. Nobody types the rule result.</span>
       </div>
       {!rec && <PanelViews app={app} title="Members' views" />}
       {rec ? (
@@ -456,7 +456,7 @@ function FinaliseForm({ app }: { app: FundApplication }) {
       <Field label="Dissent (optional)"><input type="text" value={o.dissent} onChange={e => setO({ ...o, dissent: e.target.value })} /></Field>
       {(differs || rr.outcome === 'split') && <Field label="Reason and moderation note" hint="Required: your recommendation differs from the rule result, or the panel is split. Both go to the Board."><textarea rows={2} value={o.moderationNote} onChange={e => setO({ ...o, moderationNote: e.target.value })} /></Field>}
       {undeclared.length > 0 && <div className="alert warn small">Waiting for a declaration from {undeclared.map(a => nameOf(a.personId)).join(', ')}. Every panel member must declare before the recommendation can be finalised.</div>}
-      {differs && <div className="alert warn small">Your recommendation differs from the rule result. Board Hub flags this to the Board, which will see your reason and moderation note.</div>}
+      {differs && <div className="alert warn small">Your recommendation differs from the rule result. The Initiative Hub flags this to the Board, which will see your reason and moderation note.</div>}
       <div className="row"><button className="btn" disabled={undeclared.length > 0 || !o.reasons.trim() || ((differs || rr.outcome === 'split') && !o.moderationNote.trim())} onClick={() => finaliseRecommendation(app.id, o)}>Finalise recommendation</button>
         <span className="small muted">Fund staff then prepare it for the Board. Only the Board decides the grant.</span></div>
     </div>

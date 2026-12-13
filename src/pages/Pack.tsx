@@ -9,7 +9,7 @@ import type { Annotation, Interest, Meeting, Pack, PackAction, PackPage, PackSna
 /** A meeting as a document shows it: live, or frozen in a board pack. */
 type MC = PackSnapshot['meeting']
 
-const Logo = () => <img src="/logos/initiative-pink.png" alt="National Children's Theatre Initiative" style={{ height: 52 }} />
+const Logo = () => <img src={import.meta.env.BASE_URL + 'logos/initiative-pink.png'} alt="National Children's Theatre Initiative" style={{ height: 52 }} />
 
 function MetaTable({ m }: { m: MC }) {
   const s = useStore()
@@ -150,7 +150,7 @@ function PackSheet({ pack, snap, pg, index, zoom, openedAt, onAgenda, onLink, ch
   return (
     <div className="sheet" id={`pg-${index}`} style={{ zoom }}>
       {pg.kind === 'doc' && <div className="stamp">{item?.title} · {pg.label} · <button className="link tiny noprint" onClick={onAgenda}>Agenda</button></div>}
-      {pg.kind === 'cover' && <div style={{ paddingTop: 220 }}><img src="/logos/initiative-pink.png" alt="National Children's Theatre Initiative" style={{ height: 84 }} />
+      {pg.kind === 'cover' && <div style={{ paddingTop: 220 }}><img src={import.meta.env.BASE_URL + 'logos/initiative-pink.png'} alt="National Children's Theatre Initiative" style={{ height: 84 }} />
         <h2 className="cover-t" style={{ fontSize: 64, marginTop: 40 }}>Board <em>pack</em></h2><div style={{ fontSize: 22, fontWeight: 600, marginTop: 18 }}>{pm.title}</div><div style={{ fontSize: 17 }}>{fmtLongDate(pm.date)}</div>
         <div className="small muted" style={{ marginTop: 40 }}>Confidential. Prepared for the board of the {settings.orgName}. Version {pack.version}, built {fmtDateTime(pack.generatedAt)}.</div></div>}
       {pg.kind === 'index' && <><h2 className="doc-title">Index</h2>

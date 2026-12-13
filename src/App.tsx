@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { BrowserRouter, HashRouter, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import {
   CalendarDays, CheckSquare, ClipboardList, FileText, FolderOpen, Gavel, LayoutDashboard, Mail, Scale, Search, Settings as Cog, ShieldCheck,
   Users, UsersRound, CalendarRange, ChevronDown, Menu as MenuIcon,
@@ -46,11 +46,11 @@ function SignIn() {
       <div className="auth-art">
         <Shape name="star" size={120} colour="var(--hot)" style={{ top: 40, right: 50, transform: 'rotate(-12deg)' }} />
         <Shape name="blob" size={180} colour="var(--yellow)" style={{ bottom: -50, right: 90 }} />
-        <img src="/logos/initiative-cream.png" alt="National Children's Theatre Initiative" style={{ width: 280 }} />
+        <img src={import.meta.env.BASE_URL + 'logos/initiative-cream.png'} alt="National Children's Theatre Initiative" style={{ width: 280 }} />
         <div>
-          <h1>Board <em style={{ fontStyle: 'normal', color: 'var(--hot)' }}>Hub.</em></h1>
+          <h1>The Initiative <em style={{ fontStyle: 'normal', color: 'var(--hot)' }}>Hub.</em></h1>
           <p style={{ fontSize: 17, maxWidth: '36ch', marginTop: 16, color: 'rgba(255,248,231,.85)' }}>
-            Meetings, board packs, minutes and decisions for the board of the National Children's Theatre Initiative.
+            The private workspace of the National Children's Theatre Initiative, for the Board, the Investment Fund and the Advisory Council.
           </p>
         </div>
         <div className="tiny" style={{ color: 'rgba(255,248,231,.6)' }}>Theatre for Every Child.</div>
@@ -191,10 +191,11 @@ function Shell() {
     <div className={`shell ${navOpen ? 'nav-open' : ''}`}>
       {navOpen && <div className="side-scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />}
       <a className="skip" href="#main" onClick={e => { e.preventDefault(); const m = document.getElementById('main'); m?.focus() }}>Skip to main content</a>
-      <aside className="side" id="main-nav">
+      <aside className="side governance" id="main-nav">
         <div className="side-brand">
-          <img src="/logos/initiative-cream.png" alt="National Children's Theatre Initiative" />
-          <div className="app">Board Hub</div>
+          <img src={import.meta.env.BASE_URL + 'logos/initiative-cream.png'} alt="National Children's Theatre Initiative" />
+          <div className="app">The Initiative Hub</div>
+          <div className="modname">Governance</div>
           <ModuleSwitcher />{/* Fund module: Board / Fund switcher for people with both */}
         </div>
         <nav className="nav" aria-label="Main">
@@ -256,6 +257,9 @@ function Shell() {
   )
 }
 
+// The shareable review copy is served from one file inside a frame, so it uses hash addresses (#/fund).
+const Router = import.meta.env.VITE_SHARE ? HashRouter : BrowserRouter
+
 export default function App() {
   const signedIn = useStore(s => s.signedIn)
   // a board pack left out of date rebuilds itself once the agenda has been quiet for 30 minutes
@@ -265,7 +269,7 @@ export default function App() {
   // action owners and meeting attendees are reminded automatically, by the number of days set in Settings
   useEffect(() => { const run = () => { if (get().signedIn) sendDueReminders() }; const first = window.setTimeout(run, 1000); const t = window.setInterval(run, 60 * 60000); return () => { window.clearTimeout(first); window.clearInterval(t) } }, [])
   return (
-    <BrowserRouter>
+    <Router>
       {signedIn ? (
         // Fund module: each shell is guarded by its module. Fund-only people typing a board URL land on /fund; directors typing /fund land on the board.
         <Routes>
@@ -275,6 +279,6 @@ export default function App() {
       ) : <SignIn />}
       <ConfirmHost />
       <Toast />
-    </BrowserRouter>
+    </Router>
   )
 }

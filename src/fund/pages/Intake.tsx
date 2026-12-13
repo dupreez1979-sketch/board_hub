@@ -53,7 +53,7 @@ export function IntakeList() {
           </table>
         ) : <Empty title={tab === 'waiting' ? 'Nothing waiting' : 'Nothing here yet'}>{tab === 'waiting' ? 'New expressions of interest appear here when the online form is submitted.' : 'Handled submissions appear here.'}</Empty>}
       </div>
-      <p className="small muted" style={{ marginTop: 12 }}>Load each submission within 2 business days of receipt. Delete the copy in Tally by hand within 7 days of loading. The raw submission is purged from Board Hub 30 days after loading.</p>
+      <p className="small muted" style={{ marginTop: 12 }}>Load each submission within 2 business days of receipt. Delete the copy in Tally by hand within 7 days of loading. The raw submission is purged from the Initiative Hub 30 days after loading.</p>
     </Page>
   )
 }

@@ -79,7 +79,7 @@ export default function RegisterPage() {
                             ['Conditions', r.conditionsSummary || 'None'], ['Reasons', r.reasonsPublic || 'Not recorded'],
                             ['Council declarations', r.councilDeclarationsSummary || 'Not recorded'],
                             ['Applicant told', r.applicantNotifiedAt ? fmtDate(r.applicantNotifiedAt) : 'Not yet'],
-                            ['Source', r.source === 'manual_record' ? 'Recorded by hand from the Board record' : 'Copied from the Board record by Board Hub'],
+                            ['Source', r.source === 'manual_record' ? 'Recorded by hand from the Board record' : 'Copied from the Board record by the Initiative Hub'],
                           ] as [string, string][]).map(([k, v]) => <Fragment key={k}><div className="k">{k}</div><div className="applicant-text">{v}</div></Fragment>)}
                         </div>
                       </td></tr>

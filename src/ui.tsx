@@ -1,3 +1,5 @@
+import { MODULES, HUB_NAME, moduleForPath } from './modules'
+import { useLocation } from 'react-router-dom'
 import { cloneElement, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactElement, type ReactNode } from 'react'
 import { Bold, Italic, List, ListOrdered, MoreHorizontal, Underline, X } from 'lucide-react'
 import { useStore } from './store'
@@ -21,22 +23,32 @@ export function DateBlock({ date }: { date: string }) {
   return <div className="dateblock"><div className="m">{monthShort(date)}</div><div className="d">{dayNum(date)}</div></div>
 }
 
+/** Small label above each page title naming the module, in the module's colour. */
+export function ModuleLabel() {
+  const id = moduleForPath(useLocation().pathname)
+  const m = MODULES[id]
+  return <div className={`modlabel ${id}`} style={{ color: m.colour, borderColor: m.accent }}>{m.full}</div>
+}
+
 // Sets the browser tab title, so tabs, history and screen readers can tell pages apart.
 export function usePageTitle(title?: string) {
+  const path = useLocation().pathname
   useEffect(() => {
     if (!title) return
     const prev = document.title
-    document.title = `${title} | Board Hub`
+    const mod = MODULES[moduleForPath(path)]
+    document.title = `${title} · ${mod.name} · ${HUB_NAME}`
     return () => { document.title = prev }
-  }, [title])
+  }, [title, path])
 }
 
 export function Page({ title, accent, sub, actions, children, tabTitle }: { title: string; accent?: string; sub?: ReactNode; actions?: ReactNode; children: ReactNode; tabTitle?: string }) {
-  usePageTitle(tabTitle ?? (accent ? `${title} ${accent}` : title))
+  usePageTitle(tabTitle ?? (title.startsWith('Welcome') ? 'Home' : accent ? `${title} ${accent}` : title))
   return (
     <>
       <div className="page-head">
         <div>
+          <ModuleLabel />
           <h1>{title} {accent && <em>{accent}</em>}</h1>
           {sub && <div className="sub">{sub}</div>}
         </div>

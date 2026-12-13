@@ -1,4 +1,4 @@
-/* Board Hub: a quiet, working version of the National Children's Theatre Initiative brand.
+/* The Initiative Hub: a quiet, working version of the National Children's Theatre Initiative brand.
    The brand shows in the navy sidebar, the logo, the sign-in screen and document covers. Working screens use Inter,
    a white surface, thin borders and one accent colour for the main action. Status colours each have one meaning. */
 @font-face { font-family: "Charlie Kingdom"; src: url("/fonts/CharlieKingdom.woff") format("woff"), url("/fonts/CharlieKingdom.ttf") format("truetype"); font-weight: 400; font-display: swap; }
@@ -444,3 +444,13 @@ table.tbl.people-tbl.basic { min-width: 560px; }
 /* section headings sit one level below the page heading but keep the smaller card heading size */
 h2.h3 { font-size: 16px; font-weight: 700; letter-spacing: normal; line-height: 1.5; }
 .card-h h2.h3 { font-size: 15px; }
+
+/* Modules: each has its own sidebar colour and a label above page titles (see src/modules.ts) */
+.side.governance { background: #073b4c; }
+.side.fund { background: #3f2366; }
+.side-brand .modname { margin-top: 2px; font-size: 20px; font-weight: 700; color: var(--paper); line-height: 1.2; }
+.side.fund .side-brand .modname { border-left: 4px solid #9b5de5; padding-left: 10px; }
+.side.governance .side-brand .modname { border-left: 4px solid #118ab2; padding-left: 10px; }
+.side-brand .modname span { display: block; font-size: 12px; font-weight: 500; color: rgba(255, 248, 231, 0.75); margin-top: 2px; }
+.modlabel { display: inline-block; font-size: 12px; font-weight: 600; border-left: 3px solid; padding: 0 0 0 7px; margin-bottom: 6px; }
+.side.fund .modswitch a.on { color: #3f2366; }

@@ -110,7 +110,7 @@ export default function MePage() {
                 </tbody>
               </table>
             ) : <Empty title="No standing interests recorded">Add any employment, board seat, contract, close relationship or Alliance link with an organisation that might apply to the Fund.</Empty>}
-            <div className="small muted" style={{ padding: '10px 20px', borderTop: '1px solid var(--line)' }}>Board Hub compares these entries with the organisation, key people and partners on the applications you are assigned to. A match is a prompt for staff to check, not a decision: you still declare on each application. This register is separate from the Board's register of interests.</div>
+            <div className="small muted" style={{ padding: '10px 20px', borderTop: '1px solid var(--line)' }}>The Initiative Hub compares these entries with the organisation, key people and partners on the applications you are assigned to. A match is a prompt for staff to check, not a decision: you still declare on each application. This register is separate from the Board's register of interests.</div>
           </div>
         )}
 

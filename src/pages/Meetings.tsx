@@ -127,7 +127,7 @@ function MeetingForm({ onClose, meeting, onCreated, committeeId }: { onClose: ()
         <Field label="Video link"><input type="text" value={f.videoUrl} onChange={e => set({ videoUrl: e.target.value })} placeholder="https://" /></Field>
         <Check checked={f.remoteOnly} onChange={v => set({ remoteOnly: v })}>Remote meeting only</Check>
         <Field label="Meeting administrator"><PersonSelect value={f.adminId} onChange={v => set({ adminId: v })} options={s.people.filter(p => can(p, 'manage'))} /></Field>
-        <Field label="Guests" hint="Names separated by commas. Guests do not get access to Board Hub."><input type="text" value={f.guests} onChange={e => set({ guests: e.target.value })} /></Field>
+        <Field label="Guests" hint="Names separated by commas. Guests do not get access to the Initiative Hub."><input type="text" value={f.guests} onChange={e => set({ guests: e.target.value })} /></Field>
         <Field label="Notes" hint="Printed at the top of the agenda."><textarea value={f.notes} onChange={e => set({ notes: e.target.value })} /></Field>
       </>}
       {!meeting && <Check checked={notice} onChange={setNotice}>Send a meeting notice to the board members attending now</Check>}
@@ -229,7 +229,7 @@ function TasksModal({ m, onClose }: { m: Meeting; onClose: () => void }) {
   if (adding) return <MeetingForm committeeId={m.committeeId} onClose={() => setAdding(false)} onCreated={id => { setAdding(false); schedule(id) }} />
   if (email) return <EmailModal title={email === 'minutes' ? 'Email the minutes' : 'Email action owners'} type={email === 'minutes' ? 'Minutes link' : 'Action notice'} meetingId={m.id} onClose={() => setEmail(null)}
     intro={email === 'minutes' ? `Send attendees a link to the draft minutes of ${m.title}.` : 'Send each owner a link to the actions assigned to them.'}
-    body={email === 'minutes' ? `The draft minutes of ${m.title} are ready for you to read. Sign in to Board Hub to open them.` : `Actions from ${m.title} have been assigned to you. Sign in to Board Hub to see them and record progress.`}
+    body={email === 'minutes' ? `The draft minutes of ${m.title} are ready for you to read. Sign in to the Initiative Hub to open them.` : `Actions from ${m.title} have been assigned to you. Sign in to the Initiative Hub to see them and record progress.`}
     defaults={email === 'minutes' ? m.attendees : owners} />
   return (
     <Modal title="After the meeting" onClose={onClose} footer={<button className="btn small" onClick={onClose}>Done</button>}>
@@ -424,13 +424,13 @@ export function MeetingPage() {
       {dlg === 'edit' && <MeetingForm meeting={m} onClose={() => setDlg(null)} />}
       {dlg === 'tasks' && <TasksModal m={m} onClose={() => setDlg(null)} />}
       {dlg === 'notice' && <EmailModal title="Meeting notice" type="Meeting notice" meetingId={m.id} onClose={() => setDlg(null)} defaults={noticeRecipients(s, m)} total={m.attendees.length}
-        body={noticeText(s, m)} intro="Send an email notice of this meeting, with a calendar attachment, to the people below." extraNote={`Board Hub also sends automatic reminders ${s.settings.meetingReminderDays} days and 1 day before the meeting.`} />}
+        body={noticeText(s, m)} intro="Send an email notice of this meeting, with a calendar attachment, to the people below." extraNote={`The Initiative Hub also sends automatic reminders ${s.settings.meetingReminderDays} days and 1 day before the meeting.`} />}
       {dlg === 'emailPack' && <EmailModal title="Email the board pack" type="Board pack notice" meetingId={m.id} onClose={() => setDlg(null)} defaults={m.attendees} intro={`Let people know the board pack for ${m.title} is ready. You can send to a few people first, such as the Chair.`}
-        body={`The board pack for ${m.title} on ${fmtLongDate(m.date)} is ready. Sign in to Board Hub to read it.`} />}
+        body={`The board pack for ${m.title} on ${fmtLongDate(m.date)} is ready. Sign in to the Initiative Hub to read it.`} />}
       {dlg === 'emailAgenda' && <EmailModal title="Email the agenda" type="Agenda notice" meetingId={m.id} onClose={() => setDlg(null)} defaults={m.attendees} intro={`Send a link to the agenda for ${m.title}.`}
-        body={`The agenda for ${m.title} on ${fmtLongDate(m.date)} is ready. Sign in to Board Hub to read it.`} />}
+        body={`The agenda for ${m.title} on ${fmtLongDate(m.date)} is ready. Sign in to the Initiative Hub to read it.`} />}
       {dlg === 'emailMinutes' && <EmailModal title="Email the minutes" type="Minutes link" meetingId={m.id} onClose={() => setDlg(null)} defaults={m.attendees} intro={`Send a link to the minutes of ${m.title}.`}
-        body={`The minutes of ${m.title} are ready for you to read. Sign in to Board Hub to open them.`} />}
+        body={`The minutes of ${m.title} are ready for you to read. Sign in to the Initiative Hub to open them.`} />}
       {dlg === 'published' && (
         <Modal title="Board pack ready" onClose={() => setDlg(null)} footer={<><button className="btn ghost small" onClick={() => setDlg(null)}>Close</button>
           <button className="btn ghost small" onClick={() => nav(`/meetings/${m.id}/pack`)}>Review board pack</button><button className="btn small" onClick={() => setDlg('emailPack')}>Email board pack</button></>}>
@@ -489,7 +489,7 @@ export function EmailHistory() {
   // email history is an administration tool, like the More menu it is opened from
   if (!can(me, 'manage')) return <Navigate to={m ? `/meetings/${m.id}` : '/meetings'} replace />
   const cur = list.find(e => e.id === sel) ?? list[0]
-  const name = (pid: string) => (pid === 'system' ? 'Board Hub (automatic)' : fullName(s.people.find(p => p.id === pid)))
+  const name = (pid: string) => (pid === 'system' ? 'The Initiative Hub (automatic)' : fullName(s.people.find(p => p.id === pid)))
   return (
     <Page title="Email" accent="history" sub={m?.title} actions={<button className="btn ghost small" onClick={() => nav(`/meetings/${id}`)}><ArrowLeft size={14} />{m ? `Back to ${m.title}` : 'Back to meetings'}</button>}>
       {all.length === 0 ? <div className="card"><Empty title="Nothing sent yet">Notices, board pack emails and reminders for this meeting will be listed here.</Empty></div> : (

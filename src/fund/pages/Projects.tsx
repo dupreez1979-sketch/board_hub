@@ -101,7 +101,7 @@ function AddProjectModal({ onClose, onDone }: { onClose: () => void; onDone: (id
   return (
     <Modal title="Add project record" onClose={onClose} wide
       footer={<><button className="btn ghost small" onClick={onClose}>Cancel</button><button className="btn small" onClick={() => { const id = addProjectRecord(o); if (id) { onClose(); onDone(id) } }}>Add project record</button></>}>
-      <p className="small">For a grant the Board approved outside Board Hub, for example before Board Hub was in use. Grants decided through Board Hub are added automatically when the Board's decision is recorded.</p>
+      <p className="small">For a grant the Board approved outside the Initiative Hub, for example before the Initiative Hub was in use. Grants decided through the Initiative Hub are added automatically when the Board's decision is recorded.</p>
       <div className="grid2">
         <Field label="Organisation"><select value={o.organisationId} onChange={e => setO({ ...o, organisationId: e.target.value })}><option value="">Choose an organisation</option>{f.organisations.map(x => <option key={x.id} value={x.id}>{x.legalName}</option>)}</select></Field>
         <Field label="Project title"><input type="text" value={o.projectTitle} onChange={e => setO({ ...o, projectTitle: e.target.value })} /></Field>

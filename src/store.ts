@@ -82,7 +82,7 @@ export const usePerson = () => {
   const people = useStore(s => s.people)
   return (id?: string) => people.find(p => p.id === id)
 }
-export const personName = (id?: string) => (id === 'system' ? 'Board Hub' : fullName(get().people.find(p => p.id === id)))
+export const personName = (id?: string) => (id === 'system' ? 'The Initiative Hub' : fullName(get().people.find(p => p.id === id)))
 export const findMeeting = (s: State, id?: string) => s.meetings.find(m => m.id === id)
 export const findItem = (m: Meeting, itemId: string) => m.sections.flatMap(x => x.items).find(i => i.id === itemId)
 
@@ -440,7 +440,7 @@ export function confirmMinutes(inMeetingId: string, itemId: string, targetId: st
     log('Meetings', `Confirmed minutes of ${title} at ${at}`)
     if (signers.length) {
       log('Documents', `Requested signatures on the confirmed minutes of ${title} from ${signers.map(personName).join(', ')}`)
-      sendEmail('Signature request', signers, `You have been asked to sign the confirmed minutes of ${title}. Sign in to Board Hub and open To sign.`, { meetingId: inMeetingId })
+      sendEmail('Signature request', signers, `You have been asked to sign the confirmed minutes of ${title}. Sign in to the Initiative Hub and open To sign.`, { meetingId: inMeetingId })
     }
   }
   return true
@@ -505,7 +505,7 @@ export function evaluateResolution(r: Resolution, st: Settings) {
 const OUTCOME_TEXT: Record<Outcome, string> = { '': 'no outcome', approved: 'approved', not_approved: 'not approved' }
 /** Tell the voters the outcome of a resolution (simulated email). */
 function outcomeEmail(r: Resolution, sender?: string) {
-  sendEmail('Resolution outcome', r.voters, `The circular resolution "${r.title}" was ${OUTCOME_TEXT[r.outcome]}.${r.reason ? ` ${r.reason}` : ''} Sign in to Board Hub to see the details.`, { resolutionId: r.id, sender })
+  sendEmail('Resolution outcome', r.voters, `The circular resolution "${r.title}" was ${OUTCOME_TEXT[r.outcome]}.${r.reason ? ` ${r.reason}` : ''} Sign in to the Initiative Hub to see the details.`, { resolutionId: r.id, sender })
 }
 
 /** Close voting now. why says what closed it, for the audit log. */
@@ -607,7 +607,7 @@ export const resolutionsCarriedInto = (s: Pick<State, 'meetings' | 'resolutions'
 const CHOICE_TEXT: Record<Choice, string> = { support: 'Support', oppose: 'Oppose', abstain: 'Abstain' }
 /** A vote entered for someone else is confirmed to them by email (simulated). */
 function voteConfirmation(person: string, enteredBy: string, title: string, choice: Choice, ctx: { meetingId?: string; resolutionId?: string }) {
-  sendEmail('Vote confirmation', [person], `${personName(enteredBy)} entered your vote on "${title}" in Board Hub. Your vote: ${CHOICE_TEXT[choice]}. If this is not how you voted, contact the Company Secretary.`, ctx)
+  sendEmail('Vote confirmation', [person], `${personName(enteredBy)} entered your vote on "${title}" in the Initiative Hub. Your vote: ${CHOICE_TEXT[choice]}. If this is not how you voted, contact the Company Secretary.`, ctx)
 }
 
 export function castMeetingBallot(meetingId: string, itemId: string, person: string, choice: Choice, comment: string, enteredBy?: string) {
@@ -684,7 +684,7 @@ export function withdrawVotingRights(id: string) {
 }
 
 // ---------- email (simulated) ----------
-/** ctx.sender 'system' marks an email Board Hub sent by itself. */
+/** ctx.sender 'system' marks an email the Initiative Hub sent by itself. */
 export function sendEmail(type: string, recipients: string[], message: string, opts: { meetingId?: string; resolutionId?: string; sender?: string; quiet?: boolean } = {}) {
   const { quiet, ...ctx } = opts
   if (!ctx.sender) delete ctx.sender
@@ -715,13 +715,13 @@ const actionLine = (mi: Pick<Minute, 'title' | 'dueDate'>) => `"${mi.title}"${mi
 /** Tell people an action has been assigned to them. */
 export function notifyActionOwners(mi: Pick<Minute, 'title' | 'dueDate'>, owners: string[], meetingTitle: string) {
   if (!owners.length) return
-  sendEmail('Action assigned', owners, `You have been given the action ${actionLine(mi)}, from the ${meetingTitle}. Sign in to Board Hub to see it and add updates.`)
+  sendEmail('Action assigned', owners, `You have been given the action ${actionLine(mi)}, from the ${meetingTitle}. Sign in to the Initiative Hub to see it and add updates.`)
 }
 /** An administrator reminds the owners of an open action straight away. */
 export function sendActionReminder(meetingId: string, itemId: string, minuteId: string) {
   const m = findMeeting(get(), meetingId), mi = m && findItem(m, itemId)?.minutes.find(x => x.id === minuteId)
   if (!m || !mi || !mi.owners?.length) return
-  sendEmail('Action reminder', mi.owners, `A reminder about your action ${actionLine(mi)}, from the ${m.title}. Sign in to Board Hub to update it.`, { meetingId })
+  sendEmail('Action reminder', mi.owners, `A reminder about your action ${actionLine(mi)}, from the ${m.title}. Sign in to the Initiative Hub to update it.`, { meetingId })
   log('Actions', `Sent a reminder about "${mi.title}" to ${mi.owners.map(personName).join(', ')}`)
 }
 /**
@@ -748,7 +748,7 @@ export function sendDueReminders() {
     const key = `${m.date}:${left}`
     if (m.remindersSent?.includes(key)) return
     jobs.push({ kind: 'meeting', meetingId: m.id, key, to: m.attendees.filter(id => !m.apologies.includes(id)),
-      text: `Reminder: the ${m.title} is ${left === 1 ? 'tomorrow' : `on ${fmtDate(m.date)}`} at ${fmtTime(m.start)}. The board pack is in Board Hub.` })
+      text: `Reminder: the ${m.title} is ${left === 1 ? 'tomorrow' : `on ${fmtDate(m.date)}`} at ${fmtTime(m.start)}. The board pack is in the Initiative Hub.` })
   })
   if (!jobs.length) return
   mutate(st => jobs.forEach(j => {
