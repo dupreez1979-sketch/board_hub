@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react'
 import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
 import { fmtDate, fmtDateTime, todayISO } from '../../lib'
 import { Check, Empty, Field, Page, Tabs, Tag, confirmDialog } from '../../ui'
+import { toast } from '../../store'
 import type { CriteriaSet, FundStage, StageSettings } from '../types'
 import { STAGE_NAME, batchRuleWords, money, nameOf, useFund, useFundCan } from '../store'
 import {
@@ -104,20 +105,26 @@ function PutInForce({ onPut, what }: { onPut: (ref: string, from: string) => boo
   const [ref, setRef] = useState('')
   const [from, setFrom] = useState(todayISO())
   const bridge = can('boardBridge')
+  if (!bridge) return (
+    <div className="card pop stack tight set-put">
+      <h3 style={{ fontSize: 15 }}>Next: Board approval</h3>
+      <div className="small">Take this draft of the {what} to the Board. Once the Board approves it, the company secretary puts it in force with the approval reference. Applications already received keep the version fixed on them.</div>
+      <div><button className="btn ghost small" onClick={() => toast('The company secretary has been told this draft is ready for the Board.')}>Tell the company secretary it is ready</button></div>
+    </div>
+  )
   return (
     <div className="card pop stack tight set-put">
       <h3 style={{ fontSize: 15 }}>Put this version in force</h3>
       <div className="small muted">After the Board approves the {what}. Applications already received keep the version fixed on them.</div>
       <div className="grid2">
-        <Field label="Board approval reference" hint="Required. For example: Board meeting of 24 February 2027, item 6.1"><input type="text" value={ref} onChange={e => setRef(e.target.value)} disabled={!bridge} /></Field>
-        <Field label="Effective from"><input type="date" value={from} onChange={e => setFrom(e.target.value)} disabled={!bridge} /></Field>
+        <Field label="Board approval reference" hint="Required. For example: Board meeting of 24 February 2027, item 6.1"><input type="text" value={ref} onChange={e => setRef(e.target.value)} /></Field>
+        <Field label="Effective from"><input type="date" value={from} onChange={e => setFrom(e.target.value)} /></Field>
       </div>
-      {bridge ? <div><button className="btn ink small" disabled={!from} onClick={async () => {
+      {<div><button className="btn ink small" disabled={!from} onClick={async () => {
         // Without a Board reference the store refuses and explains why; no confirmation is asked.
         if (!ref.trim()) { onPut(ref, from); return }
         if (await confirmDialog('Put this version in force?', `It takes effect on ${fmtDate(from)} for applications received from then. This is recorded in the change log with the Board approval reference.`, 'Put in force')) onPut(ref, from)
-      }}>Put in force</button></div>
-        : <div className="small muted">Only the company secretary puts a version in force, after the Board approves it.</div>}
+      }}>Put in force</button></div>}
     </div>
   )
 }
@@ -186,7 +193,7 @@ function CriteriaView({ cs }: { cs: CriteriaSet }) {
             <button className="btn" disabled={!dirty} onClick={() => saveCriteriaDraft(d)}>Save draft</button>
             <button className="btn ghost" disabled={!dirty} onClick={() => setD(structuredClone(cs))}>Undo changes</button>
             <button className="btn ghost right" onClick={async () => { if (await confirmDialog('Delete this draft?', 'The draft and its unsaved changes are removed. The change log keeps a record.', 'Delete draft')) discardCriteriaDraft(cs.id) }}>Delete draft</button>
-            {dirty && <span className="tiny muted" style={{ flexBasis: '100%' }}>Unsaved changes. Save the draft before it can be put in force.</span>}
+            <span className="tiny muted" style={{ flexBasis: '100%' }}>{dirty ? 'Unsaved changes. Save the draft before it goes to the Board.' : 'No changes to save. Edit a field to change the draft.'}</span>
           </div>
         </>
       )}
@@ -285,13 +292,13 @@ function StageView({ st }: { st: StageSettings }) {
             {num('batchTriggerDays', 'Or business days after the oldest', 'For example 10: no applicant waits more than this for the Board.')}
           </div>
         </>}
-        <div className="small muted">The Board decides every request on either route. Escalation flags always send a request to individual votes or a meeting.</div>
+        <div className="small muted">The Board decides every request on either route. Some requests always need a separate vote or a meeting: a commercial applicant, a recommendation that differs from the scoring result, or an organisation over the yearly limit.</div>
       </div>
       <div className="set-savebar">
         <button className="btn" disabled={!dirty} onClick={() => saveStageDraft({ ...d, pitchPrompts: d.pitchPrompts.map(p => p.trim()).filter(Boolean) })}>Save draft</button>
         <button className="btn ghost" disabled={!dirty} onClick={() => setD(structuredClone(st))}>Undo changes</button>
         <button className="btn ghost right" onClick={async () => { if (await confirmDialog('Delete this draft?', 'The draft is removed. The change log keeps a record.', 'Delete draft')) discardStageDraft(st.id) }}>Delete draft</button>
-        {dirty && <span className="tiny muted" style={{ flexBasis: '100%' }}>Unsaved changes. Save the draft before it can be put in force.</span>}
+        <span className="tiny muted" style={{ flexBasis: '100%' }}>{dirty ? 'Unsaved changes. Save the draft before it goes to the Board.' : 'No changes to save. Edit a field to change the draft.'}</span>
       </div>
       {!dirty && <PutInForce what={`${STAGE_NAME[st.stage]} settings`} onPut={(ref, from) => putStageInForce(st.id, ref, from)} />}
     </div>

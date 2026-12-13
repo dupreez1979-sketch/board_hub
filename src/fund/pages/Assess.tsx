@@ -10,6 +10,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Lock, ShieldCheck } from 'lucide-react'
 import { fmtDate, fmtDateTime, nowISO } from '../../lib'
 import { missedPitch } from '../pitch'
+import { JourneyStrip, NextStepBox } from '../Journey'
 import { toast, useStore } from '../../store'
 import { Check, Empty, Field, Page, Tag, confirmDialog } from '../../ui'
 import type { Assessment, FundApplication, SeedView } from '../types'
@@ -178,6 +179,12 @@ function AssessBody({ app }: { app: FundApplication }) {
   const complete = (scored ? scoredCount === crit.length && !!form.overallView && !!form.comment.trim() : !!form.seedView && !!form.comment.trim()) && (!missed || !!form.missedPitchAttestedAt)
   const setScore = (cid: string, patch: Partial<{ score: number; comment: string }>) =>
     setForm({ ...form, scores: { ...form.scores, [cid]: { ...{ score: 0, comment: '' }, ...form.scores[cid], ...patch } } })
+  const missing = [
+    ...(missed && !form.missedPitchAttestedAt ? ['confirm you have caught up on the pitch'] : []),
+    ...(scored ? [...(scoredCount < crit.length ? [`score ${crit.length - scoredCount} more ${crit.length - scoredCount === 1 ? 'criterion' : 'criteria'}`] : []), ...(!form.overallView ? ['choose your overall recommendation'] : [])]
+      : (!form.seedView ? ['choose your view'] : [])),
+    ...(!form.comment.trim() ? ['write your reasons'] : []),
+  ]
   const save = () => { if (assess(app.id, form)) toast('Draft saved. Only you can see it.') }
   const submit = async () => {
     if (!(await confirmDialog('Submit your assessment?', 'Once submitted it is locked. Only the Council chair can reopen it. You will then see the panel\'s views.', 'Submit assessment'))) return
@@ -186,7 +193,9 @@ function AssessBody({ app }: { app: FundApplication }) {
 
   return (
     <Page title={app.projectTitle} sub={<><span className="applicant-text">{app.card.organisationName}</span> · {STAGE_NAME[app.stage]} · {money(app.amountRequested)}</>}
-      actions={open ? <><button className="btn ghost" onClick={save}>Save draft</button><button className="btn" disabled={!complete} onClick={submit}>Submit assessment</button></> : undefined}>
+      actions={undefined}>
+      <JourneyStrip app={app} />
+      {!open && <NextStepBox app={app} />}
       <div className="rechead">
         <Tag tone="teal"><ShieldCheck size={13} />You declared no conflict{myDecl ? `, ${fmtDateTime(myDecl.attestedAt)}` : ''}</Tag>
         {submitted ? <Tag tone="teal">Assessment submitted {fmtDate(mine!.submittedAt)}</Tag> : app.state === 'in_assessment' ? <Tag tone={mine ? 'blue' : 'yellow'}>{mine ? 'Draft saved' : 'Not started'}</Tag> : <Tag tone="soft">Assessment not open</Tag>}
@@ -200,7 +209,7 @@ function AssessBody({ app }: { app: FundApplication }) {
           )}
           {open && missed && (
             <div className="card pop stack tight">
-              <div className="alert warn small">You were not at this pitch ({missed.session.title}, {fmtDate(missed.session.date)}). You can still assess it once you have caught up.</div>
+              <div className="alert warn small">You were not at this pitch ({missed.session.title}). You can still assess it once you have caught up.</div>
               <Check checked={!!form.missedPitchAttestedAt} onChange={v => setForm({ ...form, missedPitchAttestedAt: v ? nowISO() : undefined })}>
                 I have {missed.session.recordingAvailable ? 'watched the recording of the pitch or ' : ''}read the pitch note in full
               </Check>
@@ -248,6 +257,13 @@ function AssessBody({ app }: { app: FundApplication }) {
           <PanelViews app={app} />
         </div>
       </div>
+      {open && (
+        <div className="submitbar" role="region" aria-label="Submit your assessment">
+          <div className="grow small">{scored && <span className="bold">{scoredCount} of {crit.length} scored{avg !== undefined ? `, your average ${avg}` : ''}. </span>}{missing.length ? <>To submit: {missing.join(', ')}.</> : <span className="bold">Ready to submit.</span>}</div>
+          <button className="btn ghost" onClick={save}>Save draft</button>
+          <button className="btn" disabled={!complete} onClick={submit}>Submit assessment</button>
+        </div>
+      )}
     </Page>
   )
 }

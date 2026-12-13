@@ -104,3 +104,27 @@ textarea.letter-body { width: 100%; min-height: 280px; }
   .fund-shell .kv > div:nth-child(2n) { border-top: 0; padding-top: 2px; }
   .fund-shell .kv > div:nth-child(2) { border-top: 0; }
 }
+
+/* Where an application is up to */
+.journey { display: flex; list-style: none; margin: 0 0 12px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-md); overflow: hidden; background: var(--paper); counter-reset: j; }
+.journey li { flex: 1; padding: 8px 6px; font-size: 12.5px; font-weight: 600; text-align: center; color: var(--ink-soft); border-left: 1px solid var(--line); counter-increment: j; }
+.journey li::before { content: counter(j) ". "; }
+.journey li:first-child { border-left: 0; }
+.journey li.done { background: var(--cream-deep); color: var(--ink); }
+.journey li.done::before { content: "\2713  "; }
+.journey li.now { background: var(--ink); color: var(--paper); }
+@media (max-width: 900px) { .journey { flex-wrap: wrap; } .journey li { flex: 1 1 33%; border-top: 1px solid var(--line); } }
+.nextstep { display: flex; gap: 16px; align-items: center; padding: 14px 18px; margin-bottom: 16px; border: 1px solid var(--line); border-left: 5px solid var(--ink-soft); border-radius: var(--r-md); background: var(--paper); }
+.nextstep.mine { border-left-color: var(--action); background: #fff7fb; }
+.nextstep.done { border-left-color: #2a9d8f; }
+.nextstep-k { font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-soft); }
+.nextstep-what { font-weight: 600; margin: 2px 0; }
+.nextstep-why { color: #6a4b00; margin-top: 2px; }
+.nextstep-act { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.submitbar { position: sticky; bottom: 0; z-index: 20; display: flex; align-items: center; gap: 10px; margin: 20px -4px 0; padding: 12px 16px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.08); }
+.checklist { list-style: none; margin: 0; padding: 0; counter-reset: c; display: flex; flex-direction: column; gap: 12px; }
+.checklist li { position: relative; padding: 2px 0 2px 38px; counter-increment: c; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; color: var(--ink-soft); }
+.checklist li::before { content: counter(c); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+.checklist li.now { color: var(--ink); }
+.checklist li.now::before { border-color: var(--action); color: var(--action); }
+.checklist li.done::before { content: "\2713"; background: #2a9d8f; border-color: #2a9d8f; color: #fff; }

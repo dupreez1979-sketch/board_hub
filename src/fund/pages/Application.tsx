@@ -6,7 +6,8 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { fmtDate, fmtDateTime, todayISO } from '../../lib'
-import { Empty, Field, Menu, Modal, Page, Tabs, Tag, type MenuItem } from '../../ui'
+import { Empty, Field, Menu, Modal, Page, Tabs, Tag, confirmDialog, type MenuItem } from '../../ui'
+import { toast } from '../../store'
 import type { AppState, CheckResult, DecisionOutcome, FundApplication, FundDecision, LetterCode, RecommendationKind } from '../types'
 import { ApplicationGate, NotAvailable } from '../DeclarationGate'
 import { stepUp } from '../StepUp'
@@ -20,9 +21,11 @@ import {
 import { PanelViews } from './Assess' // step 3: members' views on the recommendation screen
 import {
   LETTER_STATES, addPanelMember, closeIneligible, discardLetter, draftLetter, invite, openAssessment, panelReadiness, putOnHold, recordConversation, resume, returnToAssessment,
-  sendLetter, setCheck, startScreening, updateLetter, withdraw,
+  sendLetter, sendReminder, setCheck, startScreening, updateLetter, withdraw,
 } from '../workflow'
 import { missedPitch, slotFor } from '../pitch'
+import { nextStep, routeReason, scoringInWords } from '../journey'
+import { JourneyStrip, NextStepBox } from '../Journey'
 
 type TabId = 'summary' | 'eligibility' | 'conversation' | 'declarations' | 'assessments' | 'recommendation' | 'board' | 'letters' | 'history'
 const ALL_TABS: { id: TabId; label: string; staffOnly?: boolean }[] = [
@@ -71,9 +74,14 @@ function Record({ app }: { app: FundApplication }) {
     const allPass = eligibilityTests.filter(t => t.stages.includes(app.stage)).every(t => ['pass', 'not_applicable'].includes(app.eligibility.find(e => e.testCode === t.code)?.result ?? ''))
     if (app.state === 'received') main = { label: 'Start screening', run: () => { if (startScreening(app.id)) setTab('eligibility') } }
     else if (app.state === 'screening') main = anyFail && can('fundManager') ? { label: 'Close as ineligible', run: () => closeIneligible(app.id) }
-      : allPass ? { label: 'Invite to conversation', run: () => setModal('invite') } : { label: 'Record eligibility checks', run: go('eligibility') }
+      : allPass ? { label: app.stage === 'seed' ? 'Invite to a Seed chat' : 'Invite to pitch', run: () => setModal('invite') } : tab === 'eligibility' ? null : { label: 'Check eligibility', run: go('eligibility') }
     else if (app.state === 'on_hold') main = { label: 'Information received, resume', run: () => resume(app.id) }
-    else if (app.state === 'invited') main = app.conversation?.note ? { label: 'Open assessment', run: () => openAssessment(app.id) } : { label: 'Record conversation note', run: go('conversation') }
+    else if (app.state === 'invited') {
+      const ps = slotFor(app.id, f), r = panelReadiness(app, f)
+      if (ps && !ps.slot.attendance) main = ps.session.date <= todayISO() ? { label: 'Record who attended', run: () => nav(`/fund/pitches/${ps.session.id}`) } : null
+      else if (r.st.conversationRequired && !app.conversation?.note) main = { label: app.stage === 'seed' ? 'Write the Seed chat note' : 'Write the pitch note', run: go('conversation') }
+      else if (!r.undeclared.length && r.quorate) main = { label: 'Open assessment', run: () => openAssessment(app.id) }
+    }
     else if (app.state === 'recommended' && draft?.status === 'draft') main = { label: 'Prepare for the Board', run: () => nav('/fund/board') }
     else if (['approved', 'declined', 'deferred'].includes(app.state) && outcomeDraft) main = { label: 'Check and send outcome letter', run: go('letters') }
     else if (app.state === 'deferred' && decision?.letterSentAt) main = { label: 'Return to assessment', run: () => returnToAssessment(app.id) }
@@ -86,6 +94,12 @@ function Record({ app }: { app: FundApplication }) {
   if (chair && app.state === 'in_assessment' && ruleResult(app, f).outcome !== 'not_enough') main = tab === 'recommendation' ? null : { label: 'Finalise recommendation', run: go('recommendation') }
   if (!staff && !chair && can('council') && assigned && app.state === 'in_assessment' && myAssessment?.status !== 'submitted') main = { label: 'Assess', run: () => nav(`/fund/assess/${app.id}`) }
 
+  const step = nextStep(app, f)
+  const remindable = (staff || chair) && !!step.waitingOn?.length && (app.state === 'invited' || app.state === 'in_assessment')
+  const fixes = <>
+    {remindable && <button className="btn ghost small" onClick={() => sendReminder(app.id, step.waitingOn!, app.state === 'invited' ? 'declare' : 'assess')}>Send reminder</button>}
+    {staff && app.state === 'invited' && step.actor === 'panel' && tab !== 'declarations' && <button className="btn ghost small" onClick={go('declarations')}>Add a panel member</button>}
+  </>
   const more: MenuItem[] = staff ? [
     { label: 'Put on hold: information needed', disabled: !['screening', 'in_assessment'].includes(app.state), onClick: () => setModal('hold') },
     { label: 'Close as ineligible', disabled: app.state !== 'screening' || !app.eligibility.some(e => e.result === 'fail') || !can('fundManager'), hint: 'Only for a failed published test, approved by the Fund manager', onClick: () => closeIneligible(app.id) },
@@ -95,10 +109,12 @@ function Record({ app }: { app: FundApplication }) {
 
   return (
     <Page title={app.projectTitle} sub={<><span className="applicant-text">{org?.legalName ?? app.card.organisationName}</span> · {app.reference} · {STAGE_NAME[app.stage]} · {money(app.amountRequested)}</>}
-      actions={<>{more.length > 0 && <Menu items={more} trigger={<button className="btn ghost">More</button>} />}{main && <button className="btn" onClick={main.run}>{main.label}</button>}</>}>
+      actions={more.length > 0 ? <Menu items={more} trigger={<button className="btn ghost">More</button>} /> : undefined}>
+      <JourneyStrip app={app} />
+      <NextStepBox app={app} action={main && <button className="btn" onClick={main.run}>{main.label}</button>} fixes={fixes} />
       <div className="rechead">
-        <Tag tone={STATE_TONE[app.state]}>{STATE_LABEL[app.state]}</Tag>
-        <Tag tone="soft">{app.route === 'fast' ? 'Fast route' : 'Meeting route'}</Tag>
+        {app.state === 'on_hold' && <Tag tone="yellow">On hold</Tag>}
+        <span className="small muted" title={routeReason(app, f)}>Board: {app.route === 'fast' ? 'vote between meetings' : 'next Board meeting'}</span>
         {round && <Link to={`/fund/rounds/${round.id}`} className="link small">{round.name}</Link>}
         {app.clockPaused && <Tag tone="yellow">Reply clock paused</Tag>}
         {flags.map(fl => <Tag key={fl} tone="hot">{fl}</Tag>)}
@@ -173,7 +189,7 @@ function SummaryTab({ app, f, staff }: { app: FundApplication; f: FundState; sta
         <div className="card flush pop">
           <div className="card-h"><h3>Request</h3></div>
           <KV rows={[
-            ['Stage', STAGE_NAME[app.stage]], ['Amount requested', money(app.amountRequested)], ['Board process', app.route === 'fast' ? 'Fast route: Fund decision resolution between meetings' : 'Meeting route: next Board meeting'],
+            ['Stage', STAGE_NAME[app.stage]], ['Amount requested', money(app.amountRequested)], ['How the Board decides', routeReason(app, f)],
             ['Round', f.rounds.find(r => r.id === app.roundId)?.name ?? (app.stage === 'seed' ? 'Seed runs all year, no round' : 'Between rounds')],
             ['Received', fmtDate(app.receivedAt)], ...(app.fitReplyDueOn ? [['Fit reply due', fmtDate(app.fitReplyDueOn)] as [string, ReactNode]] : []),
             ...(staff ? [['Fund officer', nameOf(app.assignedOfficerId)] as [string, ReactNode]] : []),
@@ -192,9 +208,17 @@ function EligibilityTab({ app }: { app: FundApplication }) {
   const editable = app.state === 'screening' || app.state === 'on_hold'
   const tests = eligibilityTests.filter(t => t.stages.includes(app.stage))
   const [ev, setEv] = useState<Record<string, string>>(() => Object.fromEntries(app.eligibility.map(e => [e.testCode, e.evidence])))
+  const [saved, setSaved] = useState(false)
+  const resultOf = (code: string) => app.eligibility.find(e => e.testCode === code)?.result ?? 'unclear'
+  const left = tests.filter(t => resultOf(t.code) === 'unclear')
+  const failed = tests.filter(t => resultOf(t.code) === 'fail')
+  const save = (code: string, result: CheckResult) => { if (setCheck(app.id, code, result, ev[code] ?? '')) setSaved(true) }
+  const saveAll = () => { tests.forEach(t => setCheck(app.id, t.code, resultOf(t.code), ev[t.code] ?? '')); setSaved(true); toast(left.length ? `Saved. ${left.length} ${left.length === 1 ? 'test' : 'tests'} still to check.` : 'Saved.') }
   return (
     <div className="stack">
-      <div className="alert info small">Staff may close an application only for an objective failure of a published test, approved by the Fund manager. Doubts about fit or quality go to the Children's Theatre Advisory Council, and the Board decides.</div>
+      {editable && (failed.length ? <div className="alert warn small">{failed.length} published {failed.length === 1 ? 'test' : 'tests'} failed: {failed.map(t => t.label).join('; ')}. The Fund manager decides whether to close it as ineligible. Give the evidence for each failure.</div>
+        : left.length ? <div className="alert info small">{left.length} of {tests.length} {left.length === 1 ? 'test' : 'tests'} still to check: {left.map(t => t.label).join('; ')}.</div>
+        : <div className="alert ok small">All {tests.length} published tests passed. Next: invite the applicant to {app.stage === 'seed' ? 'a Seed chat' : 'pitch'}, using the button above.</div>)}
       <div className="card flush pop">
         <table className="tbl">
           <thead><tr><th>Published test</th><th>Result</th><th>Evidence</th><th>Checked by</th></tr></thead>
@@ -206,20 +230,21 @@ function EligibilityTab({ app }: { app: FundApplication }) {
                 <tr key={t.code}>
                   <td>{t.label}</td>
                   <td>{editable ? (
-                    <select value={result} onChange={e => setCheck(app.id, t.code, e.target.value as CheckResult, ev[t.code] ?? '')} style={{ width: 'auto' }} aria-label={`Result for ${t.label}`}>
+                    <select value={result} onChange={e => save(t.code, e.target.value as CheckResult)} style={{ width: 'auto' }} aria-label={`Result for ${t.label}`}>
                       {(Object.keys(RESULT_LABEL) as CheckResult[]).map(r => <option key={r} value={r}>{RESULT_LABEL[r]}</option>)}
                     </select>) : <Tag tone={RESULT_TONE[result]}>{RESULT_LABEL[result]}</Tag>}</td>
-                  <td>{editable ? <input type="text" value={ev[t.code] ?? ''} placeholder={result === 'fail' ? 'Required for a failed test' : ''} onChange={e => setEv({ ...ev, [t.code]: e.target.value })}
-                    onBlur={() => setCheck(app.id, t.code, result, ev[t.code] ?? '')} /> : <span className="small">{c?.evidence || <span className="muted">None</span>}</span>}</td>
+                  <td>{editable ? <input type="text" value={ev[t.code] ?? ''} placeholder={result === 'fail' ? 'Required for a failed test' : ''} onChange={e => { setEv({ ...ev, [t.code]: e.target.value }); setSaved(false) }}
+                    onBlur={() => save(t.code, result)} /> : <span className="small">{c?.evidence || <span className="muted">None</span>}</span>}</td>
                   <td className="small">{c?.checkedBy ? nameOf(c.checkedBy) : <span className="muted">Not checked</span>}</td>
                 </tr>
               )
             })}
           </tbody>
         </table>
+        {editable && <div className="lrow spread"><span className="small muted">{saved ? 'All changes saved.' : 'Changes save as you go.'}</span><button className="btn ghost small" onClick={saveAll}>Save checks</button></div>}
       </div>
       {!editable && app.state === 'received' && <div className="small muted">Start screening to record the checks.</div>}
-      <div className="small muted">Also checked: overdue reporting on earlier grants ({orgOf(app, f)?.reportingOverdue ? 'overdue' : 'none overdue'}) and the "not funded" list.</div>
+      <div className="small muted">Staff close an application only when a published test objectively fails, with the Fund manager's approval. Doubts about fit or quality go to the Council, and the Board decides. Also checked: overdue reporting on earlier grants ({orgOf(app, f)?.reportingOverdue ? 'overdue' : 'none overdue'}) and the "not funded" list.</div>
     </div>
   )
 }
@@ -419,14 +444,14 @@ function RecommendationTab({ app }: { app: FundApplication }) {
   const rr = rec?.ruleResult ?? ruleResult(app, f)
   const canFinalise = can('councilChair') && app.state === 'in_assessment' && rr.outcome !== 'not_enough'
   const st = settingsFor(app, f)
-  const RR_TAG: Record<string, [string, string]> = { recommend: ['teal', 'Rule result: recommend'], do_not_recommend: ['outline', 'Rule result: do not recommend'], split: ['yellow', 'Rule result: split'],
-    more_information: ['yellow', 'Rule result: more information needed'], not_enough: ['yellow', 'Waiting for assessments'] }
+  const RR_TAG: Record<string, [string, string]> = { recommend: ['teal', 'Scoring says: recommend'], do_not_recommend: ['outline', 'Scoring says: do not recommend'], split: ['yellow', 'No clear result'],
+    more_information: ['yellow', 'More information needed'], not_enough: ['yellow', 'Waiting for assessments'] }
   return (
     <div className="stack">
       <div className="card pop stack tight">
-        <div className="spread"><div className="bold">Rule result: {rr.summary}</div><Tag tone={RR_TAG[rr.outcome][0]}>{RR_TAG[rr.outcome][1]}</Tag></div>
-        <div className="small">{ruleText(st, criteriaFor(app, f).scaleMax)}</div>
-        <span className="small muted">Worked out by the Initiative Hub from {STAGE_NAME[app.stage]} settings version {st.version}, fixed when the application was received. Nobody types the rule result.</span>
+        <div className="spread"><h3 style={{ fontSize: 15 }}>Council scoring result</h3><Tag tone={RR_TAG[rr.outcome][0]}>{RR_TAG[rr.outcome][1]}</Tag></div>
+        <div className="bold">{rec ? rr.summary : scoringInWords(app, f)}</div>
+        <div className="small muted">The rule for {STAGE_NAME[app.stage]} requests: {ruleText(st, criteriaFor(app, f).scaleMax)} The Hub works this out from the panel's assessments.</div>
       </div>
       {!rec && <PanelViews app={app} title="Members' views" />}
       {rec ? (
@@ -434,7 +459,7 @@ function RecommendationTab({ app }: { app: FundApplication }) {
           <div className="card-h"><h3>Council recommendation, version {rec.version}</h3><Tag tone="teal">Final</Tag></div>
           <KV rows={[
             ['Recommendation', `${RECOMMENDATION_LABEL[rec.recommendation]}${rec.amount ? ` ${money(rec.amount)}` : ''}`], ['Conditions', rec.conditions || 'None'], ['Reasons', <span className="applicant-text">{rec.reasons}</span>],
-            ['Dissent', rec.dissent || 'None'], ['Differs from the rule result', rec.differsFromRule ? <Tag tone="hot">Yes</Tag> : 'No'],
+            ['Dissent', rec.dissent || 'None'], ['Differs from the scoring result', rec.differsFromRule ? <Tag tone="hot">Yes</Tag> : 'No'],
             ...(rec.moderationNote ? [['Moderation note', rec.moderationNote] as [string, ReactNode]] : []),
             ['Declarations', rec.declarationSummary], ['Finalised', `${nameOf(rec.finalisedBy)}, ${fmtDateTime(rec.finalisedAt)}`],
           ]} />
@@ -449,25 +474,34 @@ function RecommendationTab({ app }: { app: FundApplication }) {
 function FinaliseForm({ app }: { app: FundApplication }) {
   const f = useFund()
   const rr = ruleResult(app, f)
-  const [o, setO] = useState({ recommendation: (rr.outcome === 'do_not_recommend' ? 'decline' : 'fund') as RecommendationKind, amount: app.amountRequested, conditions: '', reasons: '', dissent: '', moderationNote: '' })
+  const [o, setO] = useState({ recommendation: (rr.outcome === 'do_not_recommend' ? 'decline' : rr.outcome === 'recommend' ? 'fund' : '') as RecommendationKind | '', amount: app.amountRequested, conditions: '', reasons: '', dissent: '', moderationNote: '' })
   const ruleFund = rr.outcome === 'recommend'
   const undeclared = f.assignments.filter(a => a.applicationId === app.id && !f.declarations.some(d => d.applicationId === app.id && d.personId === a.personId))
-  const differs = (rr.outcome === 'recommend' || rr.outcome === 'do_not_recommend') && ruleFund !== o.recommendation.startsWith('fund')
+  const differs = !!o.recommendation && (rr.outcome === 'recommend' || rr.outcome === 'do_not_recommend') && ruleFund !== o.recommendation.startsWith('fund')
+  const needNote = differs || rr.outcome === 'split'
+  const why = undeclared.length ? 'Every panel member must declare first.' : !o.recommendation ? 'Choose a recommendation.' : !o.reasons.trim() ? 'Write the reasons.' : needNote && !o.moderationNote.trim() ? 'Write the reason and moderation note.' : ''
+  const round = f.rounds.find(r => r.id === app.roundId)
+  const go = async () => {
+    if (!o.recommendation) return
+    const what = `${RECOMMENDATION_LABEL[o.recommendation]}${o.recommendation.startsWith('fund') ? ` ${money(o.amount)}` : ''}`
+    if (!(await confirmDialog('Finalise this recommendation?', `${what}. Fund staff then prepare it for the Board${app.route === 'meeting' && round ? ` meeting on ${fmtDate(round.boardMeetingDate)}` : ' vote between meetings'}. You cannot change it afterwards; a correction is a new version.`, 'Yes, finalise'))) return
+    finaliseRecommendation(app.id, { ...o, recommendation: o.recommendation })
+  }
   return (
     <div className="card pop stack">
       <h3 style={{ fontSize: 15 }}>Finalise the recommendation</h3>
       <div className="grid3">
-        <Field label="Recommendation"><select value={o.recommendation} onChange={e => setO({ ...o, recommendation: e.target.value as RecommendationKind })}>{(Object.keys(RECOMMENDATION_LABEL) as RecommendationKind[]).map(k => <option key={k} value={k}>{RECOMMENDATION_LABEL[k]}</option>)}</select></Field>
-        {o.recommendation.startsWith('fund') && <Field label="Amount"><input type="number" value={o.amount} onChange={e => setO({ ...o, amount: Number(e.target.value) })} /></Field>}
+        <Field label="Recommendation"><select value={o.recommendation} onChange={e => setO({ ...o, recommendation: e.target.value as RecommendationKind })}><option value="">Choose…</option>{(Object.keys(RECOMMENDATION_LABEL) as RecommendationKind[]).map(k => <option key={k} value={k}>{RECOMMENDATION_LABEL[k]}</option>)}</select></Field>
+        {o.recommendation.startsWith('fund') && <Field label="Amount ($)"><input type="number" value={o.amount} onChange={e => setO({ ...o, amount: Number(e.target.value) })} /></Field>}
         {o.recommendation === 'fund_with_conditions' && <Field label="Conditions"><input type="text" value={o.conditions} onChange={e => setO({ ...o, conditions: e.target.value })} /></Field>}
       </div>
       <Field label="Reasons" hint="Against the criteria. These go to the Board and, if the Board adopts them, to the applicant."><textarea rows={3} value={o.reasons} onChange={e => setO({ ...o, reasons: e.target.value })} /></Field>
       <Field label="Dissent (optional)"><input type="text" value={o.dissent} onChange={e => setO({ ...o, dissent: e.target.value })} /></Field>
-      {(differs || rr.outcome === 'split') && <Field label="Reason and moderation note" hint="Required: your recommendation differs from the rule result, or the panel is split. Both go to the Board."><textarea rows={2} value={o.moderationNote} onChange={e => setO({ ...o, moderationNote: e.target.value })} /></Field>}
+      {needNote && <Field label="Reason and moderation note" hint={rr.outcome === 'split' ? 'Required: there is no clear scoring result. Say how you reached the recommendation. The Board sees this.' : 'Required: your recommendation differs from the scoring result. The Board sees this.'}><textarea rows={2} value={o.moderationNote} onChange={e => setO({ ...o, moderationNote: e.target.value })} /></Field>}
       {undeclared.length > 0 && <div className="alert warn small">Waiting for a declaration from {undeclared.map(a => nameOf(a.personId)).join(', ')}. Every panel member must declare before the recommendation can be finalised.</div>}
-      {differs && <div className="alert warn small">Your recommendation differs from the rule result. The Initiative Hub flags this to the Board, which will see your reason and moderation note.</div>}
-      <div className="row"><button className="btn" disabled={undeclared.length > 0 || !o.reasons.trim() || ((differs || rr.outcome === 'split') && !o.moderationNote.trim())} onClick={() => finaliseRecommendation(app.id, o)}>Finalise recommendation</button>
-        <span className="small muted">Fund staff then prepare it for the Board. Only the Board decides the grant.</span></div>
+      {differs && <div className="alert warn small">Your recommendation differs from the scoring result. The Board is told, and sees your reason.</div>}
+      <div className="row"><button className="btn" disabled={!!why} onClick={go}>Finalise recommendation</button>
+        <span className="small muted">{why || 'Fund staff then prepare it for the Board. Only the Board decides the grant.'}</span></div>
     </div>
   )
 }

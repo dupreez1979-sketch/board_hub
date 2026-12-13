@@ -395,3 +395,13 @@ export function setRoundStatus(roundId: string, status: Round['status']): boolea
 }
 
 export const stageList = (stages: FundStage[]) => stages.map(s => STAGE_NAME[s]).join(' and ')
+
+/** Email a reminder to the people a step is waiting on. The email links to their Tasks page, never to the application. */
+export function sendReminder(appId: string, personIds: string[], what: string): boolean {
+  const app = findApp(appId)
+  if (!app || !(fundCan(meId(), 'fundStaff') || fundCan(meId(), 'councilChair'))) return refuse('Only Fund staff and the Council chair send reminders.')
+  if (!personIds.length) return refuse('Nobody to remind.')
+  logFund('Reminders', `Reminded ${personIds.map(nameOf).join(', ')} to ${what} on ${app.reference}`, appId)
+  toast(`Reminder emailed to ${personIds.map(nameOf).join(', ')}.`)
+  return true
+}

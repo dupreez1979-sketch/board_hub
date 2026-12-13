@@ -303,13 +303,13 @@ export function escalationFlags(app: FundApplication, f: FundState = getFund()):
   const org = orgOf(app, f)
   if (org?.orgType === 'commercial') flags.push('Commercial applicant')
   const rec = finalRecommendation(app.id, f)
-  if (rec?.differsFromRule) flags.push('Council chair\'s recommendation differs from the rule result')
+  if (rec?.differsFromRule) flags.push('Council chair\'s recommendation differs from the scoring result')
   const yearAgo = new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10)
   const recent = f.decisions.filter(d => d.outcome === 'approved' && d.decidedOn >= yearAgo && findApp(d.applicationId, f)?.organisationId === app.organisationId)
     .reduce((t, d) => t + d.amount, 0) + f.fundedProjects.filter(p => p.organisationId === app.organisationId && !p.applicationId && p.approvedOn >= yearAgo).reduce((t, p) => t + p.amountApproved, 0)
   const env = envelopePosition(f)
   // F26: $120,000 or 20 percent of the envelope. Until the Board settles it, the prototype uses the higher of the two.
-  if (recent + (rec?.amount ?? app.amountRequested) > Math.max(120000, env.amount * 0.2) && app.amountRequested > 0 && recent > 0) flags.push('Organisation would pass the Board\'s concentration figure')
+  if (recent + (rec?.amount ?? app.amountRequested) > Math.max(120000, env.amount * 0.2) && app.amountRequested > 0 && recent > 0) flags.push('Organisation would receive more than the Board\'s limit for one organisation in a year')
   return flags
 }
 
@@ -337,7 +337,7 @@ export function declare(appId: string, choice: DeclChoice, category?: ConflictCa
   if (!app) return refuse('Application not found.')
   if (!canSeeCard(me, app, f)) return refuse('You are not assigned to this application.')
   const status = declStatus(me, app, f)
-  if (status === 'step_out' || status === 'excluded') return refuse('You have stepped out of this application. Only a two-person lift can change that.')
+  if (status === 'step_out' || status === 'excluded') return refuse('You have stepped out of this application. Only the Fund manager and company secretary together can change that.')
   if (status === 'unsure') return refuse('Your "Unsure" declaration is waiting for a resolver. You cannot change it yourself.')
   if (status === 'clear' && choice === 'no_conflict') return true
   const round = roundConfirmationNeeded(me, app, f)
@@ -352,7 +352,8 @@ export function declare(appId: string, choice: DeclChoice, category?: ConflictCa
     }
   })
   logFund('Conflicts', `Declared "${DECL_LABEL[choice]}" on ${app.reference}`, appId)
-  toast(choice === 'no_conflict' ? 'Declaration recorded. The application is open to you.' : choice === 'step_out' ? 'Declaration recorded. You have stepped out of this application.' : 'Declaration recorded. A resolver has been asked to review it.')
+  const after = getFund(), opened = canSeeApplication(me, findApp(appId, after)!, after)
+  toast(choice === 'no_conflict' ? (opened ? 'Declaration recorded. The application is open to you.' : missingAcks(me, after).length ? 'Declaration recorded. Acknowledge the Council documents in the library to open it.' : 'Declaration recorded. It opens to you when the applicant is invited to pitch.') : choice === 'step_out' ? 'Declaration recorded. You have stepped out of this application.' : 'Declaration recorded. A resolver has been asked to review it.')
   return true
 }
 
@@ -840,6 +841,12 @@ export function useTasks() {
   const board = useStore(s => s.people)
   const id = useStore(s => s.userId)
   return tasksFor(id, f, board)
+}
+
+/** One name for a Seed batch everywhere: "Seed batch, December 2026". */
+export function batchName(b: { applicationIds: string[] }, f: FundState = getFund()): string {
+  const at = f.boardDrafts.filter(d => b.applicationIds.includes(d.applicationId) && d.markedReadyAt).map(d => d.markedReadyAt!).sort()[0]
+  return `Seed batch, ${new Date(at ?? Date.now()).toLocaleDateString('en-AU', { month: 'long', year: 'numeric', timeZone: 'Australia/Sydney' })}`
 }
 
 /** Status of the next Seed batch. The trigger (how many final recommendations, or how many business days after the oldest) comes from the Seed settings in force. */

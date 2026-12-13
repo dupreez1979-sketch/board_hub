@@ -3,13 +3,15 @@
 // decision resolution) or "Place on agenda" (meeting route). Sending is not a
 // decision; the Board decides. Shown only to the company secretary, or a senior
 // executive with both modules.
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { ReviewSendModal } from './ReviewSend'
 import { useStore } from '../../store'
 import { fmtDate } from '../../lib'
 import { Tag } from '../../ui'
 import { StepUpHost, stepUp } from '../StepUp'
 import type { BoardSubmissionDraft } from '../types'
-import { STAGE_NAME, declStatus, escalationFlags, finalRecommendation, findApp, money, submitToBoard, useFund, useFundCan, useMeId } from '../store'
+import { STAGE_NAME, batchName, declStatus, escalationFlags, finalRecommendation, findApp, money, submitToBoard, useFund, useFundCan, useMeId } from '../store'
 import { openBatchForVoting } from '../workflow'
 import './board.css'
 
@@ -19,6 +21,7 @@ export default function FundBoardNotice() {
   const can = useFundCan()
   const nav = useNavigate()
   const resolutions = useStore(s => s.resolutions)
+  const [review, setReview] = useState<{ title: string; ids: string[]; route: 'fast' | 'meeting'; send: () => void } | null>(null)
   if (!can('boardBridge')) return null
   const ready = f.boardDrafts.filter(d => d.status === 'ready')
   const readyBatches = f.batches.filter(b => b.status === 'ready')
@@ -64,14 +67,14 @@ export default function FundBoardNotice() {
         return (
           <div key={b.id} className="fbn-row">
             <div className="grow">
-              <div className="bold">Seed batch: {b.applicationIds.length} {b.applicationIds.length === 1 ? 'request' : 'requests'}{missing ? '' : `, ${money(total(b.applicationIds))}`}</div>
+              <div className="bold">{batchName(b, f)}: {b.applicationIds.length} {b.applicationIds.length === 1 ? 'request' : 'requests'}{missing ? '' : `, ${money(total(b.applicationIds))}`}</div>
               <ul className="fbn-list">{b.applicationIds.map(id => <Item key={id} appId={id} />)}</ul>
-              <div className="tiny muted">Fast route: one Fund decision resolution, voted item by item. Window 5 business days.</div>
+              <div className="tiny muted">One Board vote between meetings, item by item, open for 5 business days.</div>
             </div>
             <div className="fbn-acts">
-              {missing ? <Link className="btn ghost small" to={`/fund/declare/${missing}`}>Declare on each item first</Link> : <>
-                <button className={mainClass()} onClick={() => sendBatch(b.id, 'fast')}>Open for voting</button>
-                <button className="btn ghost small" onClick={() => sendBatch(b.id, 'meeting')}>Place on agenda</button>
+              {missing ? <><span className="small muted">Declare on {b.applicationIds.filter(id => !declared(id)).length} {b.applicationIds.filter(id => !declared(id)).length === 1 ? 'item' : 'items'}, then send</span><Link className="btn ghost small" to={`/fund/declare/${missing}`}>Declare</Link></> : <>
+                <button className={mainClass()} onClick={() => setReview({ title: `Review and open for voting: ${batchName(b, f)}`, ids: b.applicationIds, route: 'fast', send: () => sendBatch(b.id, 'fast') })}>Review and open for voting</button>
+                <button className="btn ghost small" onClick={() => setReview({ title: `Review and place on agenda: ${batchName(b, f)}`, ids: b.applicationIds, route: 'meeting', send: () => sendBatch(b.id, 'meeting') })}>Place on agenda</button>
               </>}
             </div>
           </div>
@@ -81,12 +84,12 @@ export default function FundBoardNotice() {
         <div key={d.id} className="fbn-row">
           <div className="grow">
             <ul className="fbn-list"><Item appId={d.applicationId} /></ul>
-            <div className="tiny muted">{d.route === 'fast' ? 'Fast route: Fund decision resolution.' : 'Meeting route: agenda item at the next Board meeting.'} Marked ready {fmtDate(d.markedReadyAt)}.</div>
+            <div className="tiny muted">{d.route === 'fast' ? 'Board vote between meetings.' : 'Agenda item at the next Board meeting.'} Marked ready {fmtDate(d.markedReadyAt)}.</div>
           </div>
           <div className="fbn-acts">
             {!declared(d.applicationId) ? <Link className="btn ghost small" to={`/fund/declare/${d.applicationId}`}>Declare first</Link> : <>
-              {d.route === 'fast' && <button className={mainClass()} onClick={() => sendOne(d, 'fast')}>Open for voting</button>}
-              <button className={d.route === 'fast' ? 'btn ghost small' : mainClass()} onClick={() => sendOne(d, 'meeting')}>Place on agenda</button>
+              {d.route === 'fast' && <button className={mainClass()} onClick={() => setReview({ title: 'Review and open for voting', ids: [d.applicationId], route: 'fast', send: () => sendOne(d, 'fast') })}>Review and open for voting</button>}
+              <button className={d.route === 'fast' ? 'btn ghost small' : mainClass()} onClick={() => setReview({ title: 'Review and place on agenda', ids: [d.applicationId], route: 'meeting', send: () => sendOne(d, 'meeting') })}>Place on agenda</button>
             </>}
           </div>
         </div>
@@ -100,10 +103,11 @@ export default function FundBoardNotice() {
               <div className="bold">{r.title}</div>
               <div className="small muted">Voting open · {closed} of {items.length} items closed · {r.voters.length} {r.voters.length === 1 ? 'director' : 'directors'} still to act · closes by {fmtDate(r.closes)}</div>
             </div>
-            <Tag tone="blue">Voting open</Tag>
+            <Link className="btn ghost small" to={`/between/${r.id}`} onClick={e => e.stopPropagation()}>View resolution</Link>
           </div>
         )
       })}
+      {review && <ReviewSendModal title={review.title} appIds={review.ids} route={review.route} onClose={() => setReview(null)} onSend={review.send} />}
       <StepUpHost />
     </div>
   )

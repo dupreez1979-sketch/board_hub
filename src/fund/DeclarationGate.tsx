@@ -32,7 +32,7 @@ export function DeclarationCardView({ card, reference, version }: { card: CardFi
   const list = (xs: string[]) => (xs.length ? xs.join('\n') : 'None given')
   return (
     <div className="declcard">
-      <div className="spread"><span className="tiny muted bold">Declaration card{reference ? ` · ${reference}` : ''}</span>{version && version > 1 ? <Tag tone="yellow">Card version {version}</Tag> : null}</div>
+      <div className="spread"><span className="tiny muted bold">What you see before declaring{reference ? ` · ${reference}` : ''}</span>{version && version > 1 ? <Tag tone="yellow">Updated (version {version})</Tag> : null}</div>
       <dl>
         <dt>Organisation</dt><dd className="applicant-text">{card.organisationName}</dd>
         <dt>Project title</dt><dd className="applicant-text">{card.projectTitle}</dd>
@@ -50,24 +50,21 @@ export function DeclarationForm({ resolver, onDeclare, submitLabel = 'Submit dec
   const [choice, setChoice] = useState<DeclChoice | ''>('')
   const [category, setCategory] = useState<ConflictCategory | ''>('')
   const [text, setText] = useState('')
-  const [attest, setAttest] = useState(false)
   const opt = (v: DeclChoice, title: string, sub: string) => (
     <label className={`declopt ${choice === v ? 'on' : ''}`}>
       <input type="radio" name="decl" checked={choice === v} onChange={() => setChoice(v)} />
       <span><span className="bold">{title}</span><span className="small muted" style={{ display: 'block' }}>{sub}</span></span>
     </label>
   )
-  const ready = choice === 'no_conflict' ? attest : choice === 'step_out' ? !!category : choice === 'unsure' ? !!text.trim() : false
+  const ready = choice === 'no_conflict' ? true : choice === 'step_out' ? !!category : choice === 'unsure' ? !!text.trim() : false
+  const why = !choice ? 'Choose one of the three options.' : choice === 'step_out' && !category ? 'Choose a category for the conflict.' : choice === 'unsure' && !text.trim() ? 'Say what makes you unsure.' : ''
   return (
     <div className="stack">
       <div className="stack tight" role="radiogroup" aria-label="Your declaration">
-        {opt('no_conflict', 'No conflict', 'You have no link to the organisation, its key people or partners that could affect, or be seen to affect, your judgement.')}
+        {opt('no_conflict', 'No conflict', WORDING_V1)}
         {opt('step_out', 'Conflict: I will step out', 'You will take no part in this application and will not see anything more about it.')}
         {opt('unsure', 'Unsure', `Ask ${resolver} to decide. You will not see anything more until they do.`)}
       </div>
-      {choice === 'no_conflict' && (
-        <label className="check"><input type="checkbox" checked={attest} onChange={e => setAttest(e.target.checked)} /><span>{WORDING_V1} <span className="tiny muted">(Wording version 1)</span></span></label>
-      )}
       {choice === 'step_out' && (
         <div className="grid2">
           <Field label="Category">
@@ -88,7 +85,7 @@ export function DeclarationForm({ resolver, onDeclare, submitLabel = 'Submit dec
       )}
       <div className="row">
         <button className="btn" disabled={!ready} onClick={() => choice && onDeclare(choice, category || (choice === 'unsure' ? 'other' : undefined), text)}>{submitLabel}</button>
-        <span className="small muted">Your declaration is signed and time-stamped, and cannot be edited afterwards.</span>
+        <span className="small muted">{why || 'Your declaration is signed and time-stamped, and cannot be edited afterwards.'}</span>
       </div>
     </div>
   )
@@ -104,7 +101,7 @@ export function LockedOut({ status, resolver, title }: { status: DeclStatus; res
         <h3 style={{ fontSize: 16 }}>{unsure ? 'Waiting for your "Unsure" declaration to be resolved' : status === 'excluded' ? 'You are excluded from this application' : 'You have stepped out of this application'}</h3>
         <div className="small">
           {unsure ? `You declared "Unsure" on ${title}. ${resolver[0].toUpperCase() + resolver.slice(1)} will decide. Until then you see only the card.`
-            : `You will not see anything more about ${title}, and you take no part in it. Only a two-person lift (Fund manager proposes, company secretary approves) can change this.`}
+            : `You will not see anything more about ${title}, and you take no part in it. Only the Fund manager and the company secretary together can change this.`}
         </div>
         <div><Link className="link small" to="/fund/tasks">Back to my tasks</Link></div>
       </div>
@@ -158,29 +155,38 @@ export function ApplicationGate({ app, children }: { app?: FundApplication; chil
   if (status === 'step_out' || status === 'excluded' || status === 'unsure') {
     return <GateFrame title="Declare your interests" sub="Declare before you see more than the card." card={app.card} version={app.card.cardVersion}><LockedOut status={status} resolver={resolver} title={`"${app.card.projectTitle}"`} /></GateFrame>
   }
-  // Step 3: a Council member confirms their standing interests for the round before declaring on its applications.
+  // Before declaring, a Council member clears the one-off steps in order: acknowledge the Council documents, then confirm interests for the round.
+  const acksFirst = fundCan(id, 'council', f) && !fundCan(id, 'fundStaff', f) ? missingAcks(id, f) : []
   const round = roundConfirmationNeeded(id, app, f)
-  if (round) {
+  if (acksFirst.length || round) {
     return (
-      <GateFrame title="Declare your interests" sub="Confirm your standing interests for this round first." card={app.card} version={app.card.cardVersion}>
-        <div className="row top"><ShieldAlert size={20} />
-          <div className="stack tight">
+      <GateFrame title="Before you can declare" sub="Two one-off steps come first. Then you declare on each application." card={app.card} version={app.card.cardVersion}>
+        <ol className="checklist">
+          <li className={acksFirst.length ? 'now' : 'done'}>
+            <div className="bold">Acknowledge the Council documents</div>
+            {acksFirst.length ? <><div className="small">{acksFirst.map(a => a.name).join(', ')}.</div><Link className="btn small" to="/fund/library">Go to the Council library</Link></> : <div className="small muted">Done.</div>}
+          </li>
+          {round && <li className={acksFirst.length ? '' : 'now'}>
             <div className="bold">Confirm your interests for {round.name}</div>
-            <div className="small">At the start of each round, check that your entries in the Council interests register are up to date. You can then declare on this application.</div>
-            <div><Link className="btn small" to={`/fund/me?back=${encodeURIComponent(location.pathname)}#confirm`}>Confirm my interests</Link></div>
-          </div>
-        </div>
+            <div className="small">Check that your entries in the Council interests register are up to date.</div>
+            {!acksFirst.length && <Link className="btn small" to={`/fund/me?back=${encodeURIComponent(location.pathname)}#confirm`}>Confirm my interests</Link>}
+          </li>}
+          <li><div className="bold">Declare on this application</div><div className="small muted">No conflict, conflict, or unsure.</div></li>
+        </ol>
       </GateFrame>
     )
   }
   const proposed = f.exclusions.find(e => e.applicationId === app.id && e.personId === id && e.proposed && !e.liftedAt)
+  const names = [app.card.organisationName, ...app.card.keyPeople, ...app.card.partnerNames].map(x => x.toLowerCase())
+  const match = f.standingInterests.find(si => si.personId === id && !si.toDate && names.some(n => n.includes(si.organisationName.toLowerCase())))
   const lastClear = f.declarations.filter(d => d.applicationId === app.id && d.personId === id).sort((a, b) => b.attestedAt.localeCompare(a.attestedAt))[0]
   return (
     <GateFrame title="Declare your interests" card={app.card} version={app.card.cardVersion}
       sub="Before you see anything else about this application, declare whether you have a conflict of interest. You see only the organisation, project title, key people and partners until you do.">
       <div className="stack">
         {status === 'redeclare' && <div className="alert warn small">The card has changed since you declared on {fmtDateTime(lastClear?.attestedAt)} (for example a new partner was added). Please declare again.</div>}
-        {proposed && <div className="alert info small">The interests register suggests you may have a conflict: {proposed.matchedOn}. Staff will confirm it. You still declare here.</div>}
+        {match ? <div className="alert warn small"><span><b>{match.organisationName}</b> is in your interests register ({CATEGORY_LABEL[match.category].toLowerCase()}{match.description ? `: ${match.description}` : ''}). It appears on this application, so this is likely a conflict. If it is, choose "Conflict: I will step out".</span></div>
+          : proposed && <div className="alert warn small">Your interests register may match this application: {proposed.matchedOn}. If it is a conflict, choose "Conflict: I will step out".</div>}
         <DeclarationForm resolver={resolver} onDeclare={(c, cat, d) => declare(app.id, c, cat, d)} />
       </div>
     </GateFrame>

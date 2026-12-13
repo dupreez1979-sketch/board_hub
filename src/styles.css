@@ -138,6 +138,7 @@ table.tbl { width: 100%; border-collapse: collapse; }
 .alert { background: var(--cream-deep); border: 1px solid var(--line); border-radius: var(--r-md); padding: 10px 14px; font-size: 14px; display: flex; gap: 10px; align-items: flex-start; }
 .alert.warn { background: #fdf0cc; border-color: #ecd791; }
 .alert.info { background: var(--tint-blue); border-color: #c3dce8; }
+.alert.ok { background: #e3f6ef; border-color: #a9dcc8; }
 .kpi { font-size: 28px; font-weight: 700; line-height: 1; }
 
 /* tabs and chips */
