@@ -20,7 +20,7 @@ export default function AuditPage() {
     const byApp = [...new Set(f.declarations.map(d => d.applicationId))].map(id => ({ app: findApp(id, f), rows: f.declarations.filter(d => d.applicationId === id).sort((a, b) => a.attestedAt.localeCompare(b.attestedAt)) }))
       .filter(x => x.app).sort((a, b) => a.app!.reference.localeCompare(b.app!.reference))
     return (
-      <Page title="Audit" sub="The declaration record for each application. Declarations are append-only and are never edited.">
+      <Page title="Audit" sub="The declaration record for each application. Declarations are kept as made and are never edited.">
         <div className="stack">
           {byApp.length ? byApp.map(({ app, rows }) => (
             <div key={app!.id} className="card flush pop">
@@ -48,7 +48,7 @@ export default function AuditPage() {
   const rows = f.audit.filter(a => (!area || a.area === area) && (!needle || `${a.text} ${nameOf(a.actor)}`.toLowerCase().includes(needle)))
     .slice().sort((a, b) => b.at.localeCompare(a.at))
   return (
-    <Page title="Audit" sub="Every recorded action in the Fund, newest first. The record is append-only. Board votes and director exclusions stay in the Board's own audit log.">
+    <Page title="Audit" sub="Every recorded action in the Fund, newest first. Entries are only ever added, never changed or removed. Board votes and director exclusions stay in the Board's own audit log.">
       <div className="row wrap" style={{ gap: 8, marginBottom: 14 }}>
         <input type="search" placeholder="Search the audit record" value={q} onChange={e => setQ(e.target.value)} style={{ maxWidth: 320 }} aria-label="Search the audit record" />
         <select value={area} onChange={e => setArea(e.target.value)} style={{ width: 'auto' }} aria-label="Area">

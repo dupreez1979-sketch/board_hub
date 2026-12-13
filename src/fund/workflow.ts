@@ -62,7 +62,7 @@ export function mergeIntake(intakeId: string, appId: string): boolean {
     s.letters.push(draftLetterFor(a, 'L3', s))
   })
   logFund('Intake', `Merged intake ${it.reference} into ${app.reference}`, appId)
-  toast(changed ? 'Merged. The card has changed, so everyone who declared will be asked again. Letter L3 is drafted.' : 'Merged. Letter L3 is drafted.')
+  toast(changed ? 'Merged. The names people declare against have changed, so everyone who declared will be asked again. Letter L3 is drafted.' : 'Merged. Letter L3 is drafted.')
   return true
 }
 
@@ -354,7 +354,7 @@ export function sendLetter(id: string): boolean {
 export function markSeedBatchReady(items: { appId: string; purposeFit: string; staffComment: string }[]): boolean {
   if (!staffOnly()) return false
   if (!items.length) return refuse('Choose at least one Seed recommendation.')
-  for (const i of items) if (!i.purposeFit.trim()) return refuse(`Add the purpose fit line for ${findApp(i.appId)?.projectTitle}.`)
+  for (const i of items) if (!i.purposeFit.trim()) return refuse(`Add how it serves the Initiative's purpose for ${findApp(i.appId)?.projectTitle}.`)
   const done: string[] = []
   for (const i of items) { if (markReady(i.appId, { purposeFit: i.purposeFit, staffComment: i.staffComment })) done.push(i.appId) }
   if (!done.length) return false

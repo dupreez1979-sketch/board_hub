@@ -374,7 +374,7 @@ export const intake: IntakeSubmission[] = [
   {
     id: 'in_lantern2', reference: 'EOI-2026-0012', source: 'tally_webhook', receivedAt: '2026-12-11T08:05:00', organisationNameGiven: 'Little Lantern Theatre Inc', projectTitle: 'The Moon Who Lost Her Shoes',
     keyPeople: ['Mei Lin Harper (writer and director)', 'Jonah Brightwater (puppet designer)'], partnerNames: ['Northside Community Library', 'Penrith Early Learning Co-op'], stage: 'seed', amountRequested: 15000,
-    status: 'needs_attention', attentionReason: 'The form has a field the mapping does not know ("Second partner letter"). It may be an update to an existing application.',
+    status: 'needs_attention', attentionReason: 'This form has an extra field ("Second partner letter"). It may be an update to an existing application: consider Merge.',
     payload: [
       { label: 'Contact name', value: 'Mei Lin Harper' }, { label: 'Contact email', value: 'meilin@littlelantern.example.org.au' }, { label: 'Contact phone', value: '0400 000 101' },
       { label: 'ABN', value: '41 824 557 190' }, { label: 'Organisation type', value: 'Incorporated association, not for profit' }, { label: 'State', value: 'NSW' },

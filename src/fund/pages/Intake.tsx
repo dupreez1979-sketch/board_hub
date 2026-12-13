@@ -14,7 +14,7 @@ import {
 import { completeManualIntake, createManualIntake, intakeHints, mergeIntake, restoreIntake } from '../workflow'
 
 const STATUS_TONE: Record<IntakeSubmission['status'], string> = { received: 'yellow', needs_attention: 'hot', accepted: 'teal', merged: 'teal', discarded: 'outline' }
-const STATUS_LABEL: Record<IntakeSubmission['status'], string> = { received: 'Waiting to load', needs_attention: 'Needs attention', accepted: 'Accepted', merged: 'Merged', discarded: 'Discarded' }
+const STATUS_LABEL: Record<IntakeSubmission['status'], string> = { received: 'Waiting to load', needs_attention: 'Check first: may be an update', accepted: 'Accepted', merged: 'Merged', discarded: 'Discarded' }
 const waiting = (i: IntakeSubmission) => i.status === 'received' || i.status === 'needs_attention'
 const STAGES: FundStage[] = ['seed', 'development', 'presentation']
 
@@ -46,7 +46,7 @@ export function IntakeList() {
                   <td className="applicant-text bold">{i.projectTitle}</td>
                   <td className="applicant-text small">{i.keyPeople.join('\n')}</td>
                   <td className="applicant-text small">{i.partnerNames.join('\n') || <span className="muted">None</span>}</td>
-                  <td><Tag tone={STATUS_TONE[i.status]}>{STATUS_LABEL[i.status]}</Tag>{i.discardReason && <div className="tiny muted">{i.discardReason}</div>}</td>
+                  <td><Tag tone={STATUS_TONE[i.status]}>{STATUS_LABEL[i.status]}</Tag>{i.status === 'needs_attention' && i.attentionReason && <div className="tiny muted">{i.attentionReason}</div>}{i.discardReason && <div className="tiny muted">{i.discardReason}</div>}</td>
                 </tr>
               ))}
             </tbody>
@@ -144,7 +144,7 @@ function LoadScreen({ it }: { it: IntakeSubmission }) {
               <div className="k">Amount</div>
               <div>{handled ? money(it.amountRequested) : <input type="number" value={amount} onChange={e => setAmount(Number(e.target.value))} style={{ width: 140 }} />}
                 {!handled && outOfRange && <div className="small" style={{ color: '#a31a3e' }}>Outside the {STAGE_NAME[stage]} range of {money(st.minAmount)} to {money(st.maxAmount)}. Check with the applicant before accepting.</div>}</div>
-              <div className="k">Board process</div><div>{route === 'fast' ? 'Fast route (Fund decision resolution)' : 'Meeting route (next Board meeting)'}</div>
+              <div className="k">How the Board decides</div><div>{route === 'fast' ? 'Board vote between meetings' : 'Next Board meeting'}<div className="small muted">{route === 'fast' ? (stage === 'seed' ? 'Every Seed request is decided by a Board vote between meetings.' : `Up to ${money(st.fastRouteMaxAmount ?? 0)}, when it follows a Fund-supported Development grant.`) : stage === 'seed' ? '' : st.fastRouteEligible ? `Requests over ${money(st.fastRouteMaxAmount ?? 0)}, or not following a Fund-supported grant, go to the next Board meeting.` : `${STAGE_NAME[stage]} requests always go to the next Board meeting.`} <Link className="link" to="/fund/how">How a grant is decided</Link></div></div>
               <div className="k">Fixed on accept</div><div className="small">Criteria version {inForceCriteria(f).version} and {STAGE_NAME[stage]} stage settings version {st.version}. Reply due {st.replyTargetDays} business days after loading.</div>
             </div>
           </div>
@@ -155,7 +155,7 @@ function LoadScreen({ it }: { it: IntakeSubmission }) {
               : <div className="small muted">No duplicate submissions within 24 hours.</div>}
             {h.sameTitleApps.map(a => <div key={a.id} className="alert warn small">An open application has a similar title: {a.reference}, {a.card.projectTitle} ({STATE_LABEL[a.state]}). Consider Merge.</div>)}
             {h.overdue ? <div className="alert warn small">This organisation has overdue reporting on an earlier grant.</div> : h.org && <div className="small muted">No overdue reporting on earlier grants.</div>}
-            <div className="small muted">Interests pre-match runs on accept and when a panel is assigned. Matches become proposed exclusions for staff to confirm.</div>
+            <div className="small muted">When you accept, and again when a panel is chosen, the Hub checks the names against the Council interests register. Any match is flagged for staff to confirm.</div>
           </div>
         </div>
       </div>
@@ -164,7 +164,7 @@ function LoadScreen({ it }: { it: IntakeSubmission }) {
         <Modal title="Merge into an existing application" onClose={() => setModal('')}
           footer={<><button className="btn ghost small" onClick={() => setModal('')}>Cancel</button><button className="btn small" disabled={!mergeInto} onClick={merge}>Merge</button></>}>
           <div className="stack">
-            <p className="small">New key people or partners will be added to the card. That bumps the card version and everyone who declared is asked again. Letter L3 is drafted.</p>
+            <p className="small">New key people or partners will be added to the existing application. Everyone who already declared is asked to declare again. Letter L3 is drafted.</p>
             {mergeTargets.length ? mergeTargets.map(a => {
               const open = canSeeApplication(me, a, f)
               return (

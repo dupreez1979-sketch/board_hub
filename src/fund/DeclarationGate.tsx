@@ -100,7 +100,7 @@ export function LockedOut({ status, resolver, title }: { status: DeclStatus; res
       <div className="stack tight">
         <h3 style={{ fontSize: 16 }}>{unsure ? 'Waiting for your "Unsure" declaration to be resolved' : status === 'excluded' ? 'You are excluded from this application' : 'You have stepped out of this application'}</h3>
         <div className="small">
-          {unsure ? `You declared "Unsure" on ${title}. ${resolver[0].toUpperCase() + resolver.slice(1)} will decide. Until then you see only the card.`
+          {unsure ? `You declared "Unsure" on ${title}. ${resolver[0].toUpperCase() + resolver.slice(1)} will decide. Until then you see only the organisation, project title, key people and partners.`
             : `You will not see anything more about ${title}, and you take no part in it. Only the Fund manager and the company secretary together can change this.`}
         </div>
         <div><Link className="link small" to="/fund/tasks">Back to my tasks</Link></div>
@@ -153,7 +153,7 @@ export function ApplicationGate({ app, children }: { app?: FundApplication; chil
     )
   }
   if (status === 'step_out' || status === 'excluded' || status === 'unsure') {
-    return <GateFrame title="Declare your interests" sub="Declare before you see more than the card." card={app.card} version={app.card.cardVersion}><LockedOut status={status} resolver={resolver} title={`"${app.card.projectTitle}"`} /></GateFrame>
+    return <GateFrame title="Declare your interests" sub="Declare before you see more than the organisation, project, key people and partners." card={app.card} version={app.card.cardVersion}><LockedOut status={status} resolver={resolver} title={`"${app.card.projectTitle}"`} /></GateFrame>
   }
   // Before declaring, a Council member clears the one-off steps in order: acknowledge the Council documents, then confirm interests for the round.
   const acksFirst = fundCan(id, 'council', f) && !fundCan(id, 'fundStaff', f) ? missingAcks(id, f) : []
@@ -184,7 +184,7 @@ export function ApplicationGate({ app, children }: { app?: FundApplication; chil
     <GateFrame title="Declare your interests" card={app.card} version={app.card.cardVersion}
       sub="Before you see anything else about this application, declare whether you have a conflict of interest. You see only the organisation, project title, key people and partners until you do.">
       <div className="stack">
-        {status === 'redeclare' && <div className="alert warn small">The card has changed since you declared on {fmtDateTime(lastClear?.attestedAt)} (for example a new partner was added). Please declare again.</div>}
+        {status === 'redeclare' && <div className="alert warn small">The names on this application have changed since you declared on {fmtDateTime(lastClear?.attestedAt)} (for example a new partner was added). Please declare again.</div>}
         {match ? <div className="alert warn small"><span><b>{match.organisationName}</b> is in your interests register ({CATEGORY_LABEL[match.category].toLowerCase()}{match.description ? `: ${match.description}` : ''}). It appears on this application, so this is likely a conflict. If it is, choose "Conflict: I will step out".</span></div>
           : proposed && <div className="alert warn small">Your interests register may match this application: {proposed.matchedOn}. If it is a conflict, choose "Conflict: I will step out".</div>}
         <DeclarationForm resolver={resolver} onDeclare={(c, cat, d) => declare(app.id, c, cat, d)} />

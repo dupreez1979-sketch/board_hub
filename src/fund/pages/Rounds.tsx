@@ -100,7 +100,7 @@ export function RoundPage() {
           )}
           {staff && (
             <div className="card pop stack tight">
-              <h3 style={{ fontSize: 15 }}>Envelope, {env.year}</h3>
+              <h3 style={{ fontSize: 15 }}>Fund budget, {env.year}</h3>
               <div className="row" style={{ alignItems: 'baseline' }}><span className="kpi">{money(env.remaining)}</span><span className="small muted">remaining of {money(env.amount)}</span></div>
               <div className="small">Recommended in this round, waiting for the Board: {money(recommended)}</div>
               <div className="small muted">An approval can never exceed funds received or pledged in writing.</div>

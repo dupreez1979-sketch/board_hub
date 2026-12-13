@@ -66,7 +66,7 @@ const initialFund = (): FundState => structuredClone({
   eligibilityDeclarations: seed.eligibilityDeclarations, accessRequests: seed.accessRequests,
 })
 
-export const useFund = create<FundState>()(persist(() => initialFund(), { name: 'board-hub-fund-prototype-v5' }))
+export const useFund = create<FundState>()(persist(() => initialFund(), { name: 'board-hub-fund-prototype-v6' }))
 export const mutateFund = (fn: (s: FundState) => void) => useFund.setState(produce(fn) as (s: FundState) => FundState)
 export const getFund = () => useFund.getState()
 export const resetFund = () => useFund.setState(initialFund())
@@ -389,7 +389,7 @@ export function confirmExclusion(exclusionId: string, confirm: boolean): boolean
     else { x.liftedAt = nowISO(); x.liftedBy = me; x.liftReason = 'Proposed match dismissed by staff' }
   })
   logFund('Conflicts', `${confirm ? 'Confirmed' : 'Dismissed'} a proposed exclusion for ${nameOf(ex.personId)}`, ex.applicationId)
-  toast(confirm ? 'Exclusion confirmed.' : 'Proposed exclusion dismissed. The member still declares on the card.')
+  toast(confirm ? 'Exclusion confirmed.' : 'Possible conflict dismissed. The member still declares as usual.')
   return true
 }
 
@@ -526,7 +526,7 @@ export function finaliseRecommendation(appId: string, o: { recommendation: Recom
   const ruleSays = rr.outcome === 'recommend' ? 'fund' : rr.outcome === 'do_not_recommend' ? 'decline' : ''
   const isFund = o.recommendation.startsWith('fund')
   const differs = ruleSays !== '' && (ruleSays === 'fund') !== isFund
-  if ((differs || rr.outcome === 'split') && !o.moderationNote?.trim()) return refuse('Your recommendation differs from the rule result or the panel is split. Add a reason and moderation note.')
+  if ((differs || rr.outcome === 'split') && !o.moderationNote?.trim()) return refuse('Your recommendation differs from the scoring result, or there is no clear result. Add a reason and moderation note.')
   if (!o.reasons.trim()) return refuse('Add the reasons for the recommendation.')
   const summary = declarationSummary(appId, f)
   mutateFund(s => {
@@ -566,7 +566,7 @@ export function markReady(appId: string, o: { purposeFit: string; staffComment: 
   if (!fundCan(me, 'fundStaff', f)) return refuse('Only Fund staff prepare Board submissions.')
   if (!canSeeApplication(me, app, f)) return refuse('Declare "No conflict" on this application first.')
   if (app.state !== 'recommended' || !finalRecommendation(appId, f)) return refuse('The Council recommendation must be final first.')
-  if (!o.purposeFit.trim()) return refuse('Add the purpose fit line. Every Board paper needs one.')
+  if (!o.purposeFit.trim()) return refuse('Add how it serves the Initiative\'s purpose. The Board reads this for every grant.')
   const env = envelopePosition(f)
   const amount = finalRecommendation(appId, f)!.amount
   mutateFund(s => {
@@ -595,7 +595,7 @@ export function submitToBoard(appId: string, route: 'fast' | 'meeting'): boolean
   const d = f.boardDrafts.find(x => x.applicationId === appId && x.status === 'ready')
   if (!d) return refuse('Fund staff have not marked this submission ready.')
   const env = envelopePosition(f)
-  if ((finalRecommendation(appId, f)?.amount ?? 0) > env.remaining) return refuse('This request is more than the funds remaining in the envelope.')
+  if ((finalRecommendation(appId, f)?.amount ?? 0) > env.remaining) return refuse('This request is more than the Fund budget left for the year.')
   mutateFund(s => {
     const x = s.boardDrafts.find(y => y.id === d.id)!
     x.status = 'submitted'; x.submittedBy = me; x.submittedAt = nowISO(); x.route = route

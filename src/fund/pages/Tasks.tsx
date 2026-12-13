@@ -28,7 +28,7 @@ export function TaskRow({ t }: { t: FundTask }) {
 export default function FundTasks() {
   const tasks = useTasks()
   return (
-    <Page title="Tasks" sub="Everything waiting on you in the Fund. Email reminders link here, never to an application.">
+    <Page title="Tasks" sub="Everything waiting on you in the Fund.">
       <div className="card flush pop">
         {tasks.length ? tasks.map(t => <TaskRow key={t.id} t={t} />) : <Empty title="All clear">Nothing is waiting on you.</Empty>}
       </div>

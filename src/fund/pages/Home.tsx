@@ -51,13 +51,13 @@ export default function FundHome() {
 
   return (
     <Page title="Welcome back," accent={`${me?.firstName ?? ''}.`}
-      sub={staff ? 'The Fund\'s work waiting on you, the pipeline, the next round and the envelope.' : 'Your Fund tasks and the round timeline. The Board decides every grant; the Council advises.'}
+      sub={staff ? 'The Fund\'s work waiting on you, the pipeline, the next round and the Fund budget.' : 'Your Fund tasks and the round timeline. The Board decides every grant; the Council advises.'}
       actions={next && <button className="btn" onClick={() => nav(next.to)}>{staff ? 'Review next' : 'Start next task'}</button>}>
 
       {staff && (
         <div className="stats">
           <div className="stat" style={{ gridColumn: 'span 2' }}>
-            <div className="label">Envelope remaining, {env.year}</div>
+            <div className="label">Fund budget left, {env.year}</div>
             <div className="row" style={{ alignItems: 'baseline' }}><div className="kpi">{money(env.remaining)}</div><span className="muted small">of {money(env.amount)}</span></div>
             <div className="meter" role="img" aria-label={`${money(env.committed)} approved by the Board, ${money(env.pending)} waiting for the Board, ${money(Math.max(0, env.remaining - env.pending))} not yet committed`}>
               <span className="committed" style={{ width: pct(env.committed) }} /><span className="pending" style={{ width: pct(env.pending) }} />

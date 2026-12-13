@@ -108,7 +108,7 @@ function AddProjectModal({ onClose, onDone }: { onClose: () => void; onDone: (id
         <Field label="Stage"><select value={o.stage} onChange={e => setO({ ...o, stage: e.target.value as FundStage })}>{STAGES.map(s => <option key={s} value={s}>{STAGE_NAME[s]}</option>)}</select></Field>
         <Field label="Amount the Board approved"><input type="number" min={0} value={o.amountApproved || ''} onChange={e => setO({ ...o, amountApproved: Number(e.target.value) })} /></Field>
         <Field label="Date of the Board decision"><input type="date" max={todayISO()} value={o.approvedOn} onChange={e => setO({ ...o, approvedOn: e.target.value })} /></Field>
-        <Field label="Funding source"><input type="text" placeholder="For example: Fund envelope 2026-27" value={o.fundingSource} onChange={e => setO({ ...o, fundingSource: e.target.value })} /></Field>
+        <Field label="Funding source"><input type="text" placeholder="For example: Fund budget 2026-27" value={o.fundingSource} onChange={e => setO({ ...o, fundingSource: e.target.value })} /></Field>
       </div>
       <Field label="Board record" hint="Required. The certified minute or closed resolution that approved the grant. A manual register entry is created citing it."><input type="text" placeholder="For example: Board meeting of 15 April 2026, minute 5.2 (certified)" value={o.boardRef} onChange={e => setO({ ...o, boardRef: e.target.value })} /></Field>
     </Modal>

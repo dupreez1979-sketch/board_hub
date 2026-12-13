@@ -52,7 +52,7 @@ export default function FundResolution() {
     chosen.forEach(([itemId, v]) => votes.set(itemId, { itemId, choice: v.choice, reason: v.reason }))
     if (approveAllClean) cleanToVote.forEach(i => { if (!votes.has(i.id)) votes.set(i.id, { itemId: i.id, choice: 'approve' }) })
     if (!votes.size) return
-    if (approveAllClean && !(await confirmDialog('Approve all clean items?', `You will approve ${cleanToVote.map(i => `item ${i.number}`).join(', ')}.${chosen.length ? ' Your other choices are submitted too.' : ''} Items with dissent or a flag are not included.`, 'Approve'))) return
+    if (approveAllClean && !(await confirmDialog('Approve all items you have no conflict on?', `You will approve ${cleanToVote.map(i => `item ${i.number}`).join(', ')}.${chosen.length ? ' Your other choices are submitted too.' : ''} Items with dissent or a flag are not included.`, 'Approve'))) return
     if (!(await stepUp())) return
     if (castFundVotes(r.id, [...votes.values()])) setPending({})
   }
@@ -129,16 +129,16 @@ export default function FundResolution() {
                 <>
                   <dl className="fr-facts">
                     <div><dt>Council recommendation</dt><dd>{RECOMMENDATION_LABEL[i.recommendation]}{i.amountRecommended ? ` ${money(i.amountRecommended)}` : ''}</dd></div>
-                    <div><dt>Rule result</dt><dd>{i.ruleSummary}</dd></div>
-                    <div><dt>Envelope after approval</dt><dd>{money(i.envelopeAfter)} <span className="tiny muted">of {money(i.envelopeBefore)} left in {i.envelopeYear}</span></dd></div>
+                    <div><dt>Council scoring</dt><dd>{i.ruleSummary}</dd></div>
+                    <div><dt>Fund budget left if approved</dt><dd>{money(i.envelopeAfter)} <span className="tiny muted">of {money(i.envelopeBefore)} left in {i.envelopeYear}</span></dd></div>
                     <div className="wide"><dt>Conditions</dt><dd>{i.conditions || 'None'}</dd></div>
-                    <div className="wide"><dt>Purpose fit</dt><dd>{i.purposeFit}</dd></div>
+                    <div className="wide"><dt>How it serves our purpose</dt><dd>{i.purposeFit}</dd></div>
                     <div className="wide"><dt>Council conflicts managed</dt><dd className="small">{i.declarationSummary}</dd></div>
                   </dl>
                   {(i.dissent || i.differsFromRule || i.flags.length > 0) && (
                     <div className="fr-flags">
                       {i.dissent && <div className="alert warn small"><span><b>Dissent.</b> {i.dissent}</span></div>}
-                      {i.differsFromRule && <div className="alert warn small"><span><b>Differs from the rule result.</b> {i.moderationNote}</span></div>}
+                      {i.differsFromRule && <div className="alert warn small"><span><b>Differs from the Council scoring result.</b> {i.moderationNote}</span></div>}
                       {i.flags.map(fl => <Tag key={fl} tone="hot">{fl}</Tag>)}
                     </div>
                   )}
@@ -182,7 +182,7 @@ export default function FundResolution() {
 
       {voter && r.status === 'voting' && (toVote.length > 0 || toDeclare.length > 0) && (
         <div className="fr-bar">
-          {cleanToVote.length > 0 && <button className="btn" onClick={() => submit(true)}>Approve all clean items ({cleanToVote.length})</button>}
+          {cleanToVote.length > 0 && <button className="btn" onClick={() => submit(true)}>Approve all items with no conflict ({cleanToVote.length})</button>}
           <button className={approveAllMain ? 'btn ink' : 'btn'} disabled={!chosen.length} onClick={() => submit(false)}>Submit my votes{chosen.length ? ` (${chosen.length})` : ''}</button>
           <span className="tiny muted fr-bar-note">{toDeclare.length ? `Declare on ${toDeclare.length} more ${toDeclare.length === 1 ? 'item' : 'items'} to see ${toDeclare.length === 1 ? 'its' : 'their'} paper.` : toVote.length > cleanToVote.length ? 'Items with dissent or a flag need an individual vote.' : ''}</span>
         </div>
@@ -260,14 +260,14 @@ function SummaryModal({ i, onClose }: { i: FundResolutionItem; onClose: () => vo
           <div><dt>Recommended</dt><dd>{RECOMMENDATION_LABEL[i.recommendation]}{i.amountRecommended ? ` ${money(i.amountRecommended)}` : ''}</dd></div>
           <div className="wide"><dt>Key people</dt><dd>{i.keyPeople.join('; ')}</dd></div>
           <div className="wide"><dt>Partners</dt><dd>{i.partnerNames.join('; ') || 'None'}</dd></div>
-          <div className="wide"><dt>Rule result</dt><dd>{i.ruleSummary}</dd></div>
+          <div className="wide"><dt>Council scoring</dt><dd>{i.ruleSummary}</dd></div>
           <div className="wide"><dt>Council's reasons</dt><dd>{i.reasons}</dd></div>
           {i.dissent && <div className="wide"><dt>Dissent</dt><dd>{i.dissent}</dd></div>}
           <div className="wide"><dt>Conditions</dt><dd>{i.conditions || 'None'}</dd></div>
-          <div className="wide"><dt>Purpose fit</dt><dd>{i.purposeFit}</dd></div>
+          <div className="wide"><dt>How it serves our purpose</dt><dd>{i.purposeFit}</dd></div>
           {i.staffComment && <div className="wide"><dt>Staff comment</dt><dd>{i.staffComment}</dd></div>}
           <div className="wide"><dt>Council declarations</dt><dd>{i.declarationSummary}</dd></div>
-          <div className="wide"><dt>Envelope</dt><dd>{money(i.envelopeBefore)} remaining in {i.envelopeYear} before this request; {money(i.envelopeAfter)} after approval.</dd></div>
+          <div className="wide"><dt>Fund budget</dt><dd>{money(i.envelopeBefore)} remaining in {i.envelopeYear} before this request; {money(i.envelopeAfter)} after approval.</dd></div>
           <div className="wide"><dt>Escalation flags</dt><dd>{i.flags.join('; ') || 'None'}</dd></div>
         </dl>
       </div>

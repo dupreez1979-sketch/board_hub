@@ -128,3 +128,4 @@ textarea.letter-body { width: 100%; min-height: 280px; }
 .checklist li.now { color: var(--ink); }
 .checklist li.now::before { border-color: var(--action); color: var(--action); }
 .checklist li.done::before { content: "\2713"; background: #2a9d8f; border-color: #2a9d8f; color: #fff; }
+.crit-h { font-size: 11.5px; line-height: 1.2; max-width: 92px; white-space: normal; }

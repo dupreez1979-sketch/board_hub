@@ -229,11 +229,11 @@ function StageView({ st }: { st: StageSettings }) {
             <div className="k">Minimum responses</div><div>{r.minResponses}</div>
             <div className="k">Recommendation rule</div><div>{ruleWords(r)}</div>
             <div className="k">Split handling</div><div>{r.splitHandling === 'council_chair' ? 'Council chair decides the recommendation' : 'Council meeting'}</div>
-            <div className="k">Deadlines</div><div>Assessment within {r.responseDays} business days; fit reply within {r.replyTargetDays} business days of loading</div>
+            <div className="k">Deadlines</div><div>Assessment within {r.responseDays} business days; first reply to the applicant within {r.replyTargetDays} business days of loading</div>
             <div className="k">Amounts</div><div>{money(r.minAmount)} to {money(r.maxAmount)}</div>
             <div className="k">Conversation</div><div>{r.conversationRequired ? 'Required' : 'Not required'}</div>
             {r.stage !== 'seed' && <><div className="k">Pitch panel</div><div>A pitch counts with at least {r.pitchMinPanel ?? 2} panel members present. A member who missed it may assess after watching the recording or reading the note.</div></>}
-            <div className="k">Fast route</div><div>{r.fastRouteEligible ? `Eligible up to ${money(r.fastRouteMaxAmount ?? 0)}${r.stage === 'presentation' ? ', when it follows a Fund-supported Development grant' : ''}` : 'Not eligible. Goes to a Board meeting.'}</div>
+            <div className="k">Board vote between meetings</div><div>{r.fastRouteEligible ? `Eligible up to ${money(r.fastRouteMaxAmount ?? 0)}${r.stage === 'presentation' ? ', when it follows a Fund-supported Development grant' : ''}` : 'Not eligible. Goes to a Board meeting.'}</div>
             {r.stage === 'seed' && <><div className="k">Seed batches</div><div>{batchRuleWords(r.batchTriggerCount ?? 3, r.batchTriggerDays ?? 10)}</div></>}
             <div className="k">Members see others before submitting</div><div>{r.seeOthersBeforeSubmit ? 'Yes' : 'No'}</div>
             <div className="k">Pitch prompts</div><div>{r.pitchPrompts.length ? <ul className="set-ul">{r.pitchPrompts.map(p => <li key={p}>{p}</li>)}</ul> : 'None'}</div>
@@ -270,7 +270,7 @@ function StageView({ st }: { st: StageSettings }) {
         <h3 style={{ fontSize: 15 }}>Deadlines and amounts</h3>
         <div className="grid2">
           {num('responseDays', 'Assessment deadline (business days)')}
-          {num('replyTargetDays', 'Fit reply target (business days after loading)')}
+          {num('replyTargetDays', 'First reply to the applicant (business days after loading)')}
           {num('minAmount', 'Lowest amount ($)')}
           {num('maxAmount', 'Highest amount ($)')}
         </div>
@@ -282,7 +282,7 @@ function StageView({ st }: { st: StageSettings }) {
       </div>
       <div className="card pop stack">
         <h3 style={{ fontSize: 15 }}>Board route</h3>
-        <Check checked={d.fastRouteEligible} onChange={v => set({ fastRouteEligible: v })}>Eligible for the fast route (Fund decision resolution between meetings)</Check>
+        <Check checked={d.fastRouteEligible} onChange={v => set({ fastRouteEligible: v })}>Can be decided by a Board vote between meetings</Check>
         {d.fastRouteEligible && <div className="grid2">{num('fastRouteMaxAmount', 'Fast route limit ($)', d.stage === 'presentation' ? 'Only when the request follows a Fund-supported Development grant.' : undefined)}</div>}
         {d.stage === 'seed' && <>
           <h3 style={{ fontSize: 15, marginTop: 8 }}>Seed batches</h3>
@@ -312,7 +312,7 @@ function ChangeLog() {
   const rows = [...f.settingsChanges].sort((a, b) => b.at.localeCompare(a.at)).filter(c => !q || `${c.what} ${c.from} ${c.to} ${nameOf(c.by)}`.toLowerCase().includes(q.toLowerCase()))
   return (
     <div className="stack">
-      <div className="filters"><input type="search" placeholder="Search the change log" value={q} onChange={e => setQ(e.target.value)} /><span className="small muted">Append-only. Every saved change to a draft, and every version put in force, is recorded.</span></div>
+      <div className="filters"><input type="search" placeholder="Search the change log" value={q} onChange={e => setQ(e.target.value)} /><span className="small muted">Kept permanently. Every saved change to a draft, and every version put in force, is recorded.</span></div>
       <div className="card flush pop">
         {rows.length ? (
           <table className="tbl">

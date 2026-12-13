@@ -191,7 +191,7 @@ function SummaryTab({ app, f, staff }: { app: FundApplication; f: FundState; sta
           <KV rows={[
             ['Stage', STAGE_NAME[app.stage]], ['Amount requested', money(app.amountRequested)], ['How the Board decides', routeReason(app, f)],
             ['Round', f.rounds.find(r => r.id === app.roundId)?.name ?? (app.stage === 'seed' ? 'Seed runs all year, no round' : 'Between rounds')],
-            ['Received', fmtDate(app.receivedAt)], ...(app.fitReplyDueOn ? [['Fit reply due', fmtDate(app.fitReplyDueOn)] as [string, ReactNode]] : []),
+            ['Received', fmtDate(app.receivedAt)], ...(app.fitReplyDueOn ? [['First reply to applicant due', fmtDate(app.fitReplyDueOn)] as [string, ReactNode]] : []),
             ...(staff ? [['Fund officer', nameOf(app.assignedOfficerId)] as [string, ReactNode]] : []),
             ['Criteria', `Version ${cs.version} (fixed when received)`], ['Stage settings', `${STAGE_NAME[app.stage]} version ${st.version} (fixed when received)`],
             ...(parent ? [['Follows', `${parent.grantReference}: ${parent.projectTitle}`] as [string, ReactNode]] : []),
@@ -288,7 +288,7 @@ function ConversationTab({ app, staff }: { app: FundApplication; staff: boolean 
 }
 
 const STATUS_TAG: Record<string, [string, string]> = {
-  clear: ['teal', 'No conflict'], none: ['yellow', 'Not declared'], redeclare: ['yellow', 'Card changed, declare again'], unsure: ['yellow', 'Unsure, waiting for a resolver'],
+  clear: ['teal', 'No conflict'], none: ['yellow', 'Not declared'], redeclare: ['yellow', 'Names changed, declare again'], unsure: ['yellow', 'Unsure, waiting for a resolver'],
   step_out: ['outline', 'Stepped out'], excluded: ['outline', 'Excluded'],
 }
 
@@ -312,7 +312,7 @@ function DeclarationsTab({ app }: { app: FundApplication }) {
       </div>
       {proposed.map(e => (
         <div key={e.id} className="alert warn small">
-          <span className="grow">Proposed exclusion for {nameOf(e.personId)}: {e.matchedOn}. They still see the card and must declare.</span>
+          <span className="grow">Proposed exclusion for {nameOf(e.personId)}: {e.matchedOn}. They still declare as usual.</span>
           {staff && e.personId !== me && <span className="row" style={{ gap: 6 }}><button className="btn ghost small" onClick={() => confirmExclusion(e.id, false)}>Dismiss</button><button className="btn ghost small" onClick={() => confirmExclusion(e.id, true)}>Confirm exclusion</button></span>}
         </div>
       ))}
@@ -345,7 +345,7 @@ function DeclarationsTab({ app }: { app: FundApplication }) {
                     )}
                   </td>
                   <td className="small">{latest?.category && ds !== 'clear' ? CATEGORY_LABEL[latest.category] : ''}</td>
-                  <td className="small nowrap">{latest ? fmtDateTime(latest.attestedAt) : ''}{latest && latest.cardVersion !== app.card.cardVersion && <div className="tiny muted">On card version {latest.cardVersion}</div>}</td>
+                  <td className="small nowrap">{latest ? fmtDateTime(latest.attestedAt) : ''}{latest && latest.cardVersion !== app.card.cardVersion && <div className="tiny muted">Declared on version {latest.cardVersion} of the names</div>}</td>
                 </tr>
               )
             })}
@@ -353,7 +353,7 @@ function DeclarationsTab({ app }: { app: FundApplication }) {
         </table>
       </div>
       {staff && ['invited', 'in_assessment'].includes(app.state) && <AddPanelMember app={app} />}
-      <div className="small muted">Declarations are append-only. A conflict is terminal for that person on this application, except through a two-person lift (Fund manager proposes, company secretary approves). The record of declarations goes with the recommendation to the Board as names, category and how each was managed.</div>
+      <div className="small muted">Declarations cannot be edited. Once someone has a conflict on an application, they stay out of it unless the Fund manager and the company secretary together agree to lift it. The Board sees who declared what, and how each conflict was managed.</div>
     </div>
   )
 }
@@ -403,7 +403,7 @@ function AssessmentsTab({ app }: { app: FundApplication }) {
       </div>
       <div className="card flush pop">
         <table className="tbl">
-          <thead><tr><th>Panel member</th><th>Status</th>{st.method === 'scored' && crit.map(c => <th key={c.id} className="num" title={c.label}>{c.code}</th>)}<th>View</th></tr></thead>
+          <thead><tr><th>Panel member</th><th>Status</th>{st.method === 'scored' && crit.map(c => <th key={c.id} className="num crit-h">{c.label}</th>)}<th>View</th></tr></thead>
           <tbody>
             {panel.map(p => {
               const a = f.assessments.find(x => x.applicationId === app.id && x.assessorId === p.personId)
@@ -521,9 +521,9 @@ function BoardTab({ app, decision }: { app: FundApplication; decision?: FundDeci
         <div className="card flush pop">
           <div className="card-h"><h3>Board submission</h3>{draft && <Tag tone={draft.status === 'submitted' ? 'blue' : draft.status === 'ready' ? 'yellow' : 'soft'}>{{ draft: 'Draft', ready: 'Ready for the company secretary', submitted: 'Sent to the Board' }[draft.status]}</Tag>}</div>
           {draft ? <KV rows={[
-            ['Route', draft.route === 'fast' ? 'Fund decision resolution' : 'Agenda item at the next Board meeting'], ['Purpose fit line', draft.purposeFit || <span className="muted">Not written yet</span>],
+            ['Route', draft.route === 'fast' ? 'Fund decision resolution' : 'Agenda item at the next Board meeting'], ["How it serves the Initiative's purpose", draft.purposeFit || <span className="muted">Not written yet</span>],
             ...(staffSide ? [['Staff comment', draft.staffComment || <span className="muted">None</span>] as [string, ReactNode]] : []),
-            ['Envelope', draft.envelopeNote || `${money(env.remaining)} remaining in ${env.year}`],
+            ['Fund budget', draft.envelopeNote || `${money(env.remaining)} remaining in ${env.year}`],
             ...(draft.markedReadyAt ? [['Marked ready', `${nameOf(draft.markedReadyBy)}, ${fmtDateTime(draft.markedReadyAt)}`] as [string, ReactNode]] : []),
             ...(draft.submittedAt ? [['Sent to the Board', `${nameOf(draft.submittedBy)}, ${fmtDateTime(draft.submittedAt)}`] as [string, ReactNode]] : []),
             ...(batch ? [['Status', <span>{{ ready: 'Batch ready', sent: 'On the agenda', open: 'Open for voting', closed: 'Closed' }[batch.status]}{batch.closesAt && batch.status === 'open' ? `, closes by ${fmtDate(batch.closesAt)}` : ''}</span>] as [string, ReactNode]] : []),
@@ -587,7 +587,7 @@ function LettersTab({ app }: { app: FundApplication }) {
           {available.map(t => <option key={t.code} value={t.code}>{t.code}: {t.name}</option>)}
         </select>
         <button className="btn ghost small" disabled={!code} onClick={() => { if (code && draftLetter(app.id, code)) setCode('') }}>Draft</button>
-        <span className="small muted">Outcome letters (O1 to O5) are drafted from the Board's recorded decision only. Letters never carry assessor names, scores or discussion.</span>
+        <span className="small muted">Outcome letters are drafted from the Board's recorded decision only. Letters never carry assessor names, scores or discussion.</span>
       </div>
       <div className="card flush pop">
         {letters.length ? letters.map(l => (
@@ -676,8 +676,8 @@ function InviteModal({ app, onClose }: { app: FundApplication; onClose: () => vo
           </div>
         </div>
         <div className="small muted">{sessionId
-          ? 'Inviting drafts letter L1 (fit reply), adds the pitch to the session and gives each panel member a task to declare. Letter L6 (pitch invitation) goes out when you send the session invitations.'
-          : 'Inviting drafts letters L1 (fit reply) and L5 (booking), and gives each panel member a task to declare. The Council chair confirms the panel.'}</div>
+          ? 'Inviting drafts letter L1 (first reply to the applicant), adds the pitch to the session and gives each panel member a task to declare. Letter L6 (pitch invitation) goes out when you send the session invitations.'
+          : 'Inviting drafts letters L1 (first reply to the applicant) and L5 (booking), and gives each panel member a task to declare. The Council chair confirms the panel.'}</div>
       </div>
     </Modal>
   )

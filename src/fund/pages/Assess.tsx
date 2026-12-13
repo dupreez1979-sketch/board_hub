@@ -227,7 +227,7 @@ function AssessBody({ app }: { app: FundApplication }) {
                 const sc = form.scores[c.id]?.score ?? 0
                 return (
                   <div key={c.id} className="card pop stack tight">
-                    <div className="spread"><div className="row" style={{ gap: 8 }}><Tag tone="soft">{c.code}</Tag><span className="bold">{c.label}</span></div><span className="small muted">{sc ? `${sc} of ${cs.scaleMax}` : 'Not scored'}</span></div>
+                    <div className="spread"><span className="bold">{c.label}</span><span className="small muted">{sc ? `${sc} of ${cs.scaleMax}` : 'Not scored'}</span></div>
                     <div className="small muted">{c.guidance}</div>
                     <div className="scorescale" role="radiogroup" aria-label={c.label}>
                       {Array.from({ length: cs.scaleMax - cs.scaleMin + 1 }, (_, i) => cs.scaleMin + i).map(n => (
@@ -350,7 +350,7 @@ export function PanelViews({ app, title = 'The panel\'s views' }: { app: FundApp
       <div className="card flush pop">
         <div className="card-h"><h3>{title}</h3><span className="small muted">{done.length} of {panel.filter(a => !['step_out', 'excluded'].includes(declStatus(a.personId, app, f))).length} submitted</span></div>
         <table className="tbl">
-          <thead><tr><th>Member</th><th>Status</th>{scored && crit.map(c => <th key={c.id} className="num" title={c.label}>{c.code}</th>)}<th>View</th></tr></thead>
+          <thead><tr><th>Member</th><th>Status</th>{scored && crit.map(c => <th key={c.id} className="num crit-h">{c.label}</th>)}<th>View</th></tr></thead>
           <tbody>
             {panel.map(p => {
               const a = f.assessments.find(x => x.applicationId === app.id && x.assessorId === p.personId)
