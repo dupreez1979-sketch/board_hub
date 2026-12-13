@@ -1,12 +1,12 @@
-# Board Hub: authentication, account and user management plan
+# The Initiative Hub: authentication, account and user management plan
 
 Status: draft for review, updated 12 December 2026 (Pro plan, authenticator app only, email domain decided)
 Owner: National Children's Theatre Initiative
 Related: `docs/security-plan.md` (overall security plan)
 
-This plan covers everything about who can get into Board Hub and how their account is looked after: invitations, signing in, two-step verification, passwords, lost devices, sessions, changing roles, removing people, and the administrator tools for all of it. It is written so that every flow is designed and tested before the back end is built.
+This plan covers everything about who can get into the Initiative Hub and how their account is looked after: invitations, signing in, two-step verification, passwords, lost devices, sessions, changing roles, removing people, and the administrator tools for all of it. It is written so that every flow is designed and tested before the back end is built.
 
-Board Hub uses Supabase Auth for identity, Supabase Postgres with Row Level Security for access, Supabase Edge Functions for privileged actions, and Resend for email. Facts about Supabase below were checked against its documentation in December 2026. Items marked **Verify in build spike** must be proven in a test project before we rely on them.
+The Initiative Hub uses Supabase Auth for identity, Supabase Postgres with Row Level Security for access, Supabase Edge Functions for privileged actions, and Resend for email. Facts about Supabase below were checked against its documentation in December 2026. Items marked **Verify in build spike** must be proven in a test project before we rely on them.
 
 ---
 
@@ -36,7 +36,7 @@ Board Hub uses Supabase Auth for identity, Supabase Postgres with Row Level Secu
 | D7 | Maximum session length | **12 hours**, then sign in again | Stops a session on a forgotten laptop lasting for days. |
 | D8 | Guest access | **Expires automatically** on a date the administrator sets (default: 7 days after the meeting) | Guests attend one meeting and should not keep access. |
 | D9 | Account owners | **The Chair and the Company Secretary** | Two owners so one person leaving or losing access never locks the board out. |
-| D10 | Email domain for sign-in emails | **Decided: `childrenstheatre.com.au`.** Recommend sending from a subdomain such as `board.childrenstheatre.com.au` (for example `noreply@board.childrenstheatre.com.au`) | Must be verified in Resend with SPF, DKIM and DMARC. A subdomain keeps Board Hub's sending reputation separate from the Initiative's everyday email, and setting it up does not touch existing mail settings. |
+| D10 | Email domain for sign-in emails | **Decided: `childrenstheatre.com.au`.** Recommend sending from a subdomain such as `hub.childrenstheatre.com.au` (for example `noreply@hub.childrenstheatre.com.au`) | Must be verified in Resend with SPF, DKIM and DMARC. A subdomain keeps the Initiative Hub's sending reputation separate from the Initiative's everyday email, and setting it up does not touch existing mail settings. |
 
 
 ---
@@ -89,7 +89,7 @@ Separation of duties:
 4. The People page shows Invited, with Resend invitation and Cancel invitation.
 
 ### 5.2 New person side
-1. Email: "You have been invited to Board Hub for the National Children's Theatre Initiative." The button opens a Board Hub page with a **Continue** button (not a direct one-click link, because some email security scanners open links automatically and would use up the one-time link).
+1. Email: "You have been invited to the Initiative Hub for the National Children's Theatre Initiative." The button opens an Initiative Hub page with a **Continue** button (not a direct one-click link, because some email security scanners open links automatically and would use up the one-time link).
 2. **Create your password.** Minimum 12 characters, checked against known leaked passwords. A strength hint and "show password" toggle. Passphrases are encouraged.
 3. **Set up two-step verification.** Explains in one sentence why. Shows a QR code and the setup key as text (for people adding it on the same phone). Suggests common authenticator apps without endorsing one, and links to short help for people who have never used one. The person enters a 6-digit code to confirm. They are then offered "Add a backup authenticator" (for example a password manager on a computer); skipping is allowed.
 4. **Save your recovery codes.** Ten single-use codes. Download, print or copy. The person must tick "I have saved these somewhere safe" to continue.
@@ -125,7 +125,7 @@ Sign-in goes through a small server function that keeps a count of failures per 
 **Verify in build spike:** routing password sign-in through a server function while keeping the normal Supabase session in the browser.
 
 ### 6.4 New device notice
-When someone signs in from a browser not seen before, they get an email: "New sign-in to Board Hub" with the device type, approximate location and time, and "If this was not you, reset your password and contact the Company Secretary."
+When someone signs in from a browser not seen before, they get an email: "New sign-in to the Initiative Hub" with the device type, approximate location and time, and "If this was not you, reset your password and contact the Company Secretary."
 
 ---
 
@@ -264,7 +264,7 @@ All sign-in emails go through Resend from a verified Initiative domain (D10), us
 
 - **Approach:** Supabase's "Send Email" hook calls our server function, which sends with Resend's API using our templates. This gives one look for all emails and lets us record delivery. Fallback: Supabase's custom SMTP setting pointed at Resend.
 - **Link tracking off** for all account emails, so links are not rewritten.
-- **Links go to a Board Hub page with a Continue button,** not straight to a one-time link, so email scanners cannot use them up.
+- **Links go to an Initiative Hub page with a Continue button,** not straight to a one-time link, so email scanners cannot use them up.
 - **No governance content in any email,** only a prompt to sign in (as in the security plan).
 - Every email says who it is from, why it was sent, and what to do if it was unexpected.
 
@@ -275,7 +275,7 @@ Invitation; invitation reminder; welcome (after set-up); mobile number for ident
 
 ## 14. Records and audit
 
-Supabase keeps its own sign-in logs for a limited time only, so Board Hub copies every account event into its own `security_events` table, kept for seven years. Each entry records: when, who it affected, who did it, what happened, the network address and browser, and for administrator actions the reason given and the identity check used.
+Supabase keeps its own sign-in logs for a limited time only, so the Initiative Hub copies every account event into its own `security_events` table, kept for seven years. Each entry records: when, who it affected, who did it, what happened, the network address and browser, and for administrator actions the reason given and the identity check used.
 
 Events recorded: invitation sent, resent, cancelled, accepted, expired; sign-in success and failure; lockout and unlock; code failures; password reset requested and completed; password changed; email change requested and completed; authenticator added, renamed, removed, reset; recovery code used; recovery codes regenerated; session ended by user or administrator; inactivity sign-out; access level or board status changed; suspended, restored, removed; guest access expired; access review completed; confidentiality acknowledgement accepted.
 

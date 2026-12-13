@@ -1,4 +1,4 @@
-# Board Hub
+# The Initiative Hub
 
 Governance portal for the board of the National Children's Theatre Initiative.
 
@@ -25,7 +25,7 @@ The brand display font is licensed and is not stored in this repository. Place `
 
 ## Design approach
 
-Board Hub uses a quiet, working version of the Initiative brand, agreed after reviewing the first prototype.
+The Initiative Hub uses a quiet, working version of the Initiative brand, agreed after reviewing the first prototype.
 
 - The brand shows in the navy sidebar, the logo, the sign-in screen and the board pack cover. The display font (Charlie Kingdom) is used only there.
 - Working screens use Inter in sentence case, a white surface, thin borders and no offset shadows.

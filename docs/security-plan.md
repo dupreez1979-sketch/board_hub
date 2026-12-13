@@ -1,7 +1,7 @@
-# Board Hub Security Plan
+# The Initiative Hub Security Plan
 
 **Organisation:** National Children's Theatre Initiative (the Initiative)
-**System:** Board Hub, a governance portal for the Initiative's board
+**System:** the Initiative Hub, the private online workspace of the National Children's Theatre Initiative, made up of modules (Governance, Fund, and others later)
 **Status:** Draft v0.1, December 2026
 **Owner:** Company Secretary (to be confirmed)
 
@@ -9,7 +9,7 @@
 
 ## 1. Purpose and scope
 
-Board Hub will store and share the Initiative's governance information, including board papers, minutes, resolutions, registers, conflict of interest declarations and personal information about directors. This plan sets out how the system will protect that information and how it supports the Initiative's obligations under:
+The Initiative Hub will store and share the Initiative's governance information, including board papers, minutes, resolutions, registers, conflict of interest declarations and personal information about directors. This plan sets out how the system will protect that information and how it supports the Initiative's obligations under:
 
 - the **Privacy Act 1988 (Cth)** and the **Australian Privacy Principles (APPs)**, including the **Notifiable Data Breaches (NDB) scheme**
 - the **ACNC Governance Standards** and record-keeping obligations under the **ACNC Act 2012**
@@ -28,7 +28,7 @@ The plan covers the web application, the database, file storage, authentication,
 | Server logic | Supabase Edge Functions or Netlify Functions | The only place privileged keys are used |
 | Email | Resend, from `childrenstheatre.com.au` (subdomain to be set) | Sent only from server functions. Messages carry a prompt to sign in, never governance content |
 | Source code | GitHub (private repository) | Branch protection, dependency alerts |
-| Investment Fund module | Same stack, separate `fund` schema and buckets | Walled off from the Board module. Full detail in `docs/investment-fund-plan.md` |
+| Investment Fund module | Same stack, separate `fund` schema and buckets | Walled off from the Governance module. Full detail in `docs/investment-fund-plan.md` |
 
 ## 3. Key assumptions
 
@@ -51,7 +51,7 @@ These come from decisions already made and shape the controls below.
 | Step-up check | Re-confirm MFA before sensitive actions: changing roles, exporting registers or bulk downloads. |
 | Session control | Users can see their active sessions and sign out of all devices. Administrators can revoke all sessions for a user immediately. |
 
-**Why this matters with personal email:** a director's personal email account is outside the Initiative's control and could be compromised. Mandatory MFA means a stolen email account or password alone is not enough to get into Board Hub, and password resets cannot bypass MFA.
+**Why this matters with personal email:** a director's personal email account is outside the Initiative's control and could be compromised. Mandatory MFA means a stolen email account or password alone is not enough to get into the Initiative Hub, and password resets cannot bypass MFA.
 
 ## 5. Authorisation (what each person can see and do)
 
@@ -74,6 +74,26 @@ These come from decisions already made and shape the controls below.
 - **Conflicts of interest:** when a director declares a conflict on an agenda item, the related papers and minutes for that item are hidden from them automatically, supporting ACNC Governance Standard 5.
 - **Separation of duties:** user administration and access to confidential content are separate permissions.
 - **Default deny:** anything not explicitly allowed is refused.
+
+## 5a. Modules
+
+The Initiative Hub is one sign-in with separate modules. Each module is walled off from the others in the database, file storage and screens. A person only sees the modules they have been granted.
+
+| Module | For | Colour (sidebar band, module label, browser tab) |
+|---|---|---|
+| Governance | The Board: meetings, board packs, minutes, resolutions, registers, documents | Navy `#073b4c` (the current look) |
+| Fund | The Children's Theatre Investment Fund and the Children's Theatre Advisory Council | Deep plum `#3f2366`, with brand plum `#9b5de5` as its accent |
+| Later modules | For example a Social Theatre Advisory Group | A colour from the brand palette not used for status |
+
+Rules every module follows, so new ones can be added without reworking security:
+- **A module is a row in a module registry** (id, name, colour, icon, database schema, storage buckets). Access is a grant of that module to a person (`core.module_grants`), with roles inside the module held separately.
+- **Own schema, own buckets, own policies.** Every table in a module's schema carries restrictive policies requiring two-step sign-in (aal2) and `has_module('<module>')`. No foreign keys or views join two modules.
+- **Data crosses modules only through named server functions** that copy a fixed, reviewed snapshot. The Fund to Governance bridge in `docs/investment-fund-plan.md` is the pattern.
+- **Colour tells you where you are, never what to do.** Each module has its own sidebar colour, a module label beside the page title and its name in the browser tab ("Fund · The Initiative Hub"). The pink action colour and the status colours (red, amber, green, blue) mean the same in every module.
+- **People with more than one module** get a switcher under the logo. People with one module never see the others named anywhere, including in emails, search and notifications.
+- **Emails name the module, never the content:** "Something is ready for you in the Fund module of the Initiative Hub."
+
+The Initiative also has a separate stakeholder site called the Portal, used to share documents externally. The Initiative Hub is internal only and is not connected to the Portal.
 
 ## 6. Data protection
 
@@ -106,11 +126,11 @@ These come from decisions already made and shape the controls below.
 
 ## 9. Australian Privacy Act compliance
 
-The Initiative may fall under the small business exemption depending on annual turnover, but Board Hub will be built to comply with the APPs regardless, as good practice and to protect directors.
+The Initiative may fall under the small business exemption depending on annual turnover, but the Initiative Hub will be built to comply with the APPs regardless, as good practice and to protect directors.
 
-| Obligation | How Board Hub supports it |
+| Obligation | How the Initiative Hub supports it |
 |---|---|
-| APP 1: Open and transparent management | A privacy notice inside Board Hub explains what personal information is held and why. |
+| APP 1: Open and transparent management | A privacy notice inside the Initiative Hub explains what personal information is held and why. |
 | APP 3: Collection | Only information needed for governance is collected. |
 | APP 5: Notification | Directors see a collection notice when they first sign in. |
 | APP 6: Use and disclosure | Information is used only for the Initiative's governance purposes. |
@@ -122,7 +142,7 @@ The Initiative may fall under the small business exemption depending on annual t
 
 ## 10. ACNC Governance Standards and record keeping
 
-| Requirement | How Board Hub supports it |
+| Requirement | How the Initiative Hub supports it |
 |---|---|
 | Standard 2: Accountability to members | Secure record of meetings, minutes and resolutions that can be produced when required. |
 | Standard 3: Compliance with Australian laws | Supports privacy compliance and reliable records. |

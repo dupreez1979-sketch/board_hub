@@ -1,7 +1,7 @@
-# Board Hub: Children's Theatre Investment Fund module, integrated plan
+# The Initiative Hub: Children's Theatre Investment Fund module, integrated plan
 
 Status: integrated plan, 12 December 2026. Plan only; nothing in it is built yet.
-For: Board Hub, the governance portal of the National Children's Theatre Initiative (the Initiative).
+For: the Initiative Hub, the private online workspace of the National Children's Theatre Initiative (the Initiative). This plan describes its Fund module.
 Covers: the Children's Theatre Investment Fund (the Fund) and the Children's Theatre Advisory Council (the Council).
 Built from four planning papers (process `p1`, security `p2`, screens and data `p3`, Tally and records `p4`), a security red-team review (`c1`), a grants practice review (`c2`), the brief (including the user's decisions of 12 December 2026), and in the repository `docs/security-plan.md`, `docs/auth-plan.md`, `src/types.ts`, `src/store.ts`, `src/App.tsx`, `src/ui.tsx`, `README.md`.
 People are described by role only. Sample names in section 14 are fictional.
@@ -12,15 +12,15 @@ Where the source plans disagreed, this document states the resolution in a "Reso
 
 ## 1. Summary for a board member
 
-The Fund gives grants to arts organisations that make theatre for children aged 0 to 12, in three stages: Seed ($10,000 to $20,000), Development ($20,000 to $80,000) and Presentation ($10,000 to $100,000). Organisations express interest through a short public form (Tally). Fund staff load each expression of interest (EOI) into Board Hub, check it against the published eligibility tests, and arrange a conversation (a chat with staff for Seed, a pitch to a Council panel for Development and Presentation).
+The Fund gives grants to arts organisations that make theatre for children aged 0 to 12, in three stages: Seed ($10,000 to $20,000), Development ($20,000 to $80,000) and Presentation ($10,000 to $100,000). Organisations express interest through a short public form (Tally). Fund staff load each expression of interest (EOI) into the Initiative Hub, check it against the published eligibility tests, and arrange a conversation (a chat with staff for Seed, a pitch to a Council panel for Development and Presentation).
 
 The Council is a group of independent industry advisers. It is not a committee of the Board and has no decision power. Its members assess EOIs against published criteria and send a recommendation, with reasons, to the Board.
 
-**The Board decides every grant, at every stage and size, including Seed.** Nobody else (not the Council, the CEO or staff) can approve funding in Board Hub. To keep this fast:
+**The Board decides every grant, at every stage and size, including Seed.** Nobody else (not the Council, the CEO or staff) can approve funding in the Initiative Hub. To keep this fast:
 - Small requests (Seed, and small Presentation grants that follow a Fund-supported Development grant) come to directors as a "Fund decision" resolution between meetings. Staff prepare it in two clicks from the Council's recommendation; directors read a one-page card for each request on their phone and approve with one tap after two-step sign-in. Target: applicant told within 8 business days of the Council's recommendation.
 - Larger requests come to the next Board meeting as a ready-made paper, or by the same fast resolution if urgent. Target: applicant told within 5 business days of the meeting.
 
-Council members get their own logins and see a separate Fund area in Board Hub: their assigned EOIs, a Council library (Charter, conflict of interest policy, assessment guide), a register of recommendations and Board decisions, and a database of funded projects. They never see board papers, board meetings or board people. Fund staff without a board role are walled off the same way. Senior staff (the CEO, who is also the company secretary) hold both.
+Council members get their own logins and see a separate Fund area in the Initiative Hub: their assigned EOIs, a Council library (Charter, conflict of interest policy, assessment guide), a register of recommendations and Board decisions, and a database of funded projects. They never see board papers, board meetings or board people. Fund staff without a board role are walled off the same way. Senior staff (the CEO, who is also the company secretary) hold both.
 
 Everyone who touches an application (Council member, staff member or director) must declare a conflict of interest on that specific application before they can see anything beyond the organisation, project title, key people and partners. A declared or unresolved conflict locks them out of it, and the record of every declaration goes with the recommendation to the Board.
 
@@ -45,9 +45,9 @@ Everyone who touches an application (Council member, staff member or director) m
 
 ### 3.1 Roles
 
-Board access levels stay as in `src/types.ts` (`administrator`, `chair`, `secretary`, `director`, `senior_executive`, `guest`, plus `boardMember`). Fund roles are separate: `core.fund_roles.role` in (`fund_manager`, `fund_officer`, `council_chair`, `council_member`, `board_liaison`). Module access is a separate fact: `core.module_grants.module` in (`board`, `fund`).
+Board access levels stay as in `src/types.ts` (`administrator`, `chair`, `secretary`, `director`, `senior_executive`, `guest`, plus `boardMember`). Fund roles are separate: `core.fund_roles.role` in (`fund_manager`, `fund_officer`, `council_chair`, `council_member`, `board_liaison`). Module access is a separate fact: `core.module_grants.module` in (`governance`, `fund`).
 
-| Role | Board module | Fund module | Typical person |
+| Role | Governance module | Fund module | Typical person |
 |---|---|---|---|
 | Chair, Director | Yes | No | Board members |
 | Company secretary | Yes (`secretary`) | Yes (`fund_manager`) | The CEO |
@@ -63,7 +63,7 @@ Resolved: `p1` and `p3` added `finance_approver`, `co_opted_assessor` and `counc
 
 Resolved: one role model only, `core.module_grants` plus `core.fund_roles` plus `fund.assignments` (a table, not `p1`'s `application_scope uuid[]`), per `c1` section 2.
 
-A trigger on `core.module_grants` and `core.fund_roles` refuses: a Fund role without a `fund` grant; a `board` grant for a Council role holder unless `board_member = true`; a Council role for a director without a Board resolution reference on the row; any grant to oneself. Accounts are created only by the admin group (Chair, company secretary, Administrator); the Fund manager raises the request with the Board appointment reference (`c1` 4.5, `p3` OD-UI-11).
+A trigger on `core.module_grants` and `core.fund_roles` refuses: a Fund role without a `fund` grant; a `governance` grant for a Council role holder unless `board_member = true`; a Council role for a director without a Board resolution reference on the row; any grant to oneself. Accounts are created only by the admin group (Chair, company secretary, Administrator); the Fund manager raises the request with the Board appointment reference (`c1` 4.5, `p3` OD-UI-11).
 
 ### 3.2 Access matrix
 
@@ -311,7 +311,7 @@ One project is acceptable only with 7.3 items 1 and 2 and the structural tests; 
 - **Mapping** by Tally field key, held in `fund.intake_field_map` by form version; unknown fields send the row to `needs_attention`. Mapping is done inside the load step, not a separate job (`c2` section 7).
 - **Load screen** `/fund/intake/:id`: declaration first (section 6.1), then the submission read only on the left, the proposed record on the right, exact ABN match with a link to the public ABN Lookup page, duplicate hints (same email and similar title within 24 hours), returning organisation, overdue report flag. Actions: Accept, Merge, Discard (reason). Discards are reversible for 30 days.
 - **Manual entry** `/fund/intake/new` for phone, email or alternative-format EOIs, recording that the collection notice was given.
-- **Deletion in Tally**: version one by hand within 7 days of load (resolved between `p1` 7 days, `p2` 30, `p4` immediate by API and `c2` weekly by hand), driven by a weekly "Clear Tally" task that lists rows with `tally_deleted_confirmed_at is null`; Tally's 30-day retention setting as backstop if the plan includes it. Raw payload in Board Hub purged 30 days after load (C17).
+- **Deletion in Tally**: version one by hand within 7 days of load (resolved between `p1` 7 days, `p2` 30, `p4` immediate by API and `c2` weekly by hand), driven by a weekly "Clear Tally" task that lists rows with `tally_deleted_confirmed_at is null`; Tally's 30-day retention setting as backstop if the plan includes it. Raw payload in the Initiative Hub purged 30 days after load (C17).
 - **Collection notice**: `p4` 10.1 wording, adjusted to name Resend if F17 keeps Resend, and to say the Board decides.
 
 ---
@@ -354,7 +354,7 @@ Conventions (resolved C2, OD-R12): `fund` schema without a `fund_` prefix; every
 |---|---|
 | `core.people` | `id`, `auth_user_id`, names, `position`, `state`, `confidentiality_ack_at`, `fund_ack_version`, `last_module` |
 | `core.memberships` | `person_id`, `access_level`, `board_member`, `account_owner`, `guest_ends_on` (Fund-only people have no row) |
-| `core.module_grants` | `person_id`, `module` (`board`, `fund`), `starts_on`, `ends_on`, `granted_by`, `revoked_at`, `revoked_by`, `reason` |
+| `core.module_grants` | `person_id`, `module` (`governance`, `fund`), `starts_on`, `ends_on`, `granted_by`, `revoked_at`, `revoked_by`, `reason` |
 | `core.fund_roles` | `person_id`, `role`, `starts_on`, `ends_on`, `appointed_by_ref` (Board reference, required for Council roles and `board_liaison`) |
 | `fund.entities` | `id`, `name`, `legal_owner`, `abn`, `active_from` |
 | `fund.council_members` | `person_id`, `display_name`, `council_role`, `term_starts_on`, `term_ends_on` (directory, trigger-maintained) |
@@ -458,9 +458,9 @@ Nothing can be deleted inside its period, including by administrators.
 
 Two kinds, with different rules.
 
-**Internal (staff, Council, directors), through Resend from the Board Hub sending domain:**
+**Internal (staff, Council, directors), through Resend from the Initiative Hub sending domain:**
 - No application content: no organisation, title, stage, amount, criteria, scores, recommendation, outcome or names of applicants. No Council names to directors or director names to Council members.
-- Allowed variables only: recipient first name, module name, round label, a count, a due date. Templates are code; `send-notification` refuses any other variable. Generic subjects ("Children's Theatre Investment Fund: something is ready for you in Board Hub").
+- Allowed variables only: recipient first name, module name, round label, a count, a due date. Templates are code; `send-notification` refuses any other variable. Generic subjects ("Children's Theatre Investment Fund: something is ready for you in the Initiative Hub").
 - Links to `/fund/tasks` or the Board task page only, link tracking off, no link changes state, no token in any URL. Recipient lists exclude excluded directors and members.
 - Test: every template rendered with marker strings in every application field fails if a marker appears; fails if a URL contains `vote`, `approve`, `declare` or a token parameter.
 
