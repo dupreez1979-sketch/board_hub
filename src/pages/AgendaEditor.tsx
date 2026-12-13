@@ -9,7 +9,7 @@ import {
   MAX_ITEM_MINS, OUTCOME_LABEL, OUTCOME_TONE, PURPOSE_LABEL, PURPOSE_TONE, STAGE_LABEL, STATUS_LABEL, fmtDate, fmtDuration, fmtMins, fullName, isoDate, nowISO, schedule, stripHtml, toMins, todayISO, uid,
 } from '../lib'
 import { item as newItem } from '../seed'
-import { Check, Field, Menu, Modal, PeoplePicker, PersonSelect, Prose, RichText, Tag, confirmDialog, rowLink } from '../ui'
+import { Check, Field, Menu, Modal, PeoplePicker, PersonSelect, Prose, RichText, Tag, confirmDialog, rowLink, usePageTitle } from '../ui'
 import type { AgendaItem, Choice, ItemType, Meeting, Minute, Outcome, Purpose } from '../types'
 
 const TYPE_NAME: Record<ItemType, string> = { standard: 'Standard item', action_list: 'Action list', confirm_minutes: 'Confirm minutes', interests: 'Register of interests', vote: 'Vote' }
@@ -20,6 +20,7 @@ export default function AgendaEditor() {
   const me = useMe()
   const s = useStore()
   const m = s.meetings.find(x => x.id === id)
+  usePageTitle(m && `${STAGE_LABEL[m.stage]}: ${m.title}`)
   const [sel, setSel] = useState<string>(m?.sections[0]?.items[0]?.id ?? 'close')
   const [editSec, setEditSec] = useState('')
   const drag = useRef<string>('')
@@ -138,8 +139,8 @@ export default function AgendaEditor() {
   return (
     <div className="overlay">
       <div className="overlay-bar">
-        <a className="back" onClick={() => goTo(`/meetings/${m.id}`)}><ArrowLeft size={15} /><span className="ellip">Return to {m.title} | {fmtDate(m.date)}</span></a>
-        <div className="grow center ttl">{STAGE_LABEL[m.stage]}</div>
+        <button type="button" className="back" onClick={() => goTo(`/meetings/${m.id}`)}><ArrowLeft size={15} /><span className="ellip">Back to {m.title} | {fmtDate(m.date)}</span></button>
+        <h1 className="grow center ttl"><span className="sr-only">{m.title}: </span>{STAGE_LABEL[m.stage]}</h1>
         <span className="tiny saved" style={{ opacity: 0.7 }}>Saved automatically</span>
         <button className="btn ghost small" onClick={() => goTo(`/meetings/${m.id}/view/${minutesMode ? 'minutes' : 'agenda'}`)}>Preview</button>
         {!minutesMode && <button className="btn small" onClick={publish}>{m.pack ? 'Republish agenda' : 'Publish agenda'}</button>}
@@ -171,7 +172,7 @@ export default function AgendaEditor() {
                     if (e.key === 'Escape') { secCancel.current = true; (e.target as HTMLInputElement).blur() }
                   }} />
                   : <span className="t" onDoubleClick={() => setEditSec(sec.id)}>{sec.title}</span>}
-                <Menu items={[{ label: 'Edit heading', onClick: () => setEditSec(sec.id) }, { label: 'Move up', disabled: si === 0, onClick: () => moveSec(sec.id, -1) },
+                <Menu label={sec.title} items={[{ label: 'Edit heading', onClick: () => setEditSec(sec.id) }, { label: 'Move up', disabled: si === 0, onClick: () => moveSec(sec.id, -1) },
                   { label: 'Move down', disabled: si === m.sections.length - 1, onClick: () => moveSec(sec.id, 1) }, 'sep', { label: 'Delete section', danger: true, onClick: () => delSec(sec.id, sec.title) }]} />
               </div>
               {sec.items.map(it => (
@@ -191,7 +192,7 @@ export default function AgendaEditor() {
                         <span className="counts">{it.minutes.length > 0 && <><MessageSquare size={12} />{it.minutes.length}</>}{it.docs.length > 0 && <><Paperclip size={12} />{it.docs.length}</>}</span>
                       </div>
                     </div>
-                    <Menu items={[{ label: 'Edit item', onClick: () => pick(it.id) },
+                    <Menu label={it.title} items={[{ label: 'Edit item', onClick: () => pick(it.id) },
                       { label: 'Move up', disabled: flat[0]?.id === it.id, hint: 'Already first', onClick: () => moveItem(it.id, -1) },
                       { label: 'Move down', disabled: flat[flat.length - 1]?.id === it.id, hint: 'Already last', onClick: () => moveItem(it.id, 1) },
                       { label: 'New item below', onClick: () => addItem(sec.id, 'standard', it.id) }, 'sep', { label: 'Delete', danger: true, onClick: () => delItem(it) }]} />
@@ -280,7 +281,7 @@ function ItemFields({ m, item, upI, num }: { m: Meeting; item: AgendaItem; upI: 
         {papers.map(p => (
           <div key={p.doc?.id ?? p.label} className="docrow"><span className="lab">{p.label}</span><FileText size={15} /><span className="grow small bold wrap-any">{p.title}</span>
             <span className="tiny muted">{p.generated ? 'generated when the board pack is built' : <>{p.doc!.size}{p.doc!.source === 'governance' ? ' · governance document' : ''}{p.linked ? ' · linked, not merged into the pack' : ''}</>}</span>
-            {p.doc && <button className="iconbtn" aria-label={`Remove ${p.doc.name}`} onClick={() => upI(it => { it.docs = it.docs.filter(x => x.id !== p.doc!.id) }, `Removed paper "${p.doc!.name}" from ${name}`)}><Trash2 size={14} /></button>}</div>
+            {p.doc && <button className="iconbtn" aria-label={`Remove ${p.doc.name}`} onClick={async () => { const d = p.doc!; if (!(await confirmDialog('Remove this paper?', `"${d.name}" will be removed from ${name}.`, 'Remove paper'))) return; upI(it => { it.docs = it.docs.filter(x => x.id !== d.id) }, `Removed paper "${d.name}" from ${name}`) }}><Trash2 size={14} /></button>}</div>
         ))}
         <input ref={fileRef} type="file" multiple hidden onChange={e => { addFiles([...(e.target.files ?? [])].map(f => f.name)); e.target.value = '' }} />
         <div className="drop" {...rowLink(() => fileRef.current?.click(), 'button')} onDragOver={e => e.preventDefault()}
@@ -345,7 +346,7 @@ function ActionListPane({ m, item, upI, edit }: { m: Meeting; item: AgendaItem; 
   const set = (p: Partial<typeof f>) => upI(it => { it.actionFilter = { ...f, ...p } }, { text: `Changed the filters of the action list`, key: `${item.id}:filter` })
   return (
     <div className="card flush">
-      <div className="card-h"><h3>Action list</h3><span className="tiny muted">{rows.length} actions match</span></div>
+      <div className="card-h"><h3>Action list</h3><span className="tiny muted">{rows.length} {rows.length === 1 ? 'action matches' : 'actions match'}</span></div>
       {edit && <div className="stack tight" style={{ padding: 16, borderBottom: '1.5px solid var(--line)' }}>
         <Check checked={f.overdue} onChange={v => set({ overdue: v })}>Overdue actions</Check>
         <Check checked={!!f.completedSince} onChange={v => set({ completedSince: v ? lastMeetingDate(s.meetings, m) : '' })}>Actions completed since {f.completedSince && <input aria-label="Completed since" className="inline-input" style={{ width: 150 }} type="date" value={f.completedSince} onChange={e => set({ completedSince: e.target.value })} />}</Check>
@@ -516,7 +517,7 @@ function MinutesPane({ m, item, upI, upMin, onDirty }: { m: Meeting; item: Agend
 
       <h3>Minutes</h3>
       {item.minutes.map((mi, i) => form?.init?.id === mi.id ? <MinuteForm key={mi.id} kind={mi.kind} init={mi} date={m.date} onSave={save} onCancel={() => setForm(null)} onDirty={onDirty} /> : (
-        <MinuteCard key={mi.id} mi={mi} menu={<Menu items={[
+        <MinuteCard key={mi.id} mi={mi} menu={<Menu label={mi.title || 'this minute'} items={[
           { label: 'Edit', disabled: !!form, hint: 'Save or close the open minute first', onClick: () => setForm({ kind: mi.kind, init: mi }) },
           { label: 'Move up', disabled: i === 0, hint: 'Already first', onClick: () => shift(mi.id, -1) },
           { label: 'Move down', disabled: i === item.minutes.length - 1, hint: 'Already last', onClick: () => shift(mi.id, 1) },

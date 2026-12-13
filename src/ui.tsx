@@ -71,8 +71,9 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
   const ref = useRef<HTMLDivElement>(null)
   const closeRef = useRef(onClose)
   closeRef.current = onClose
+  // read on the first render, before a field in the dialog takes focus with autoFocus
+  const [opener] = useState(() => document.activeElement as HTMLElement | null)
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null
     modalStack.push(id)
     // move focus into the dialog unless a field in it already took focus
     const box = ref.current
@@ -95,9 +96,9 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
       const i = modalStack.indexOf(id)
       if (i >= 0) modalStack.splice(i, 1)
       // give focus back to the control that opened the dialog
-      if (opener && opener.isConnected && opener !== document.body) window.setTimeout(() => { if (opener.isConnected) opener.focus() }, 0)
+      if (opener && opener.isConnected && opener !== document.body) window.setTimeout(() => { if (opener.isConnected && !modalStack.length) opener.focus() }, 0)
     }
-  }, [id])
+  }, [id, opener])
   // a click on the backdrop does not close the dialog, so a half-filled form is never lost by accident
   return (
     <div className="modal-back">
@@ -139,8 +140,9 @@ export function Menu({ trigger, items, left, label }: { trigger?: ReactNode; ite
     const w = pop.current?.offsetWidth ?? 210
     const below = t.bottom + 6 + h <= window.innerHeight - 8 || t.top - 6 - h < 8
     const top = below ? t.bottom + 6 : t.top - 6 - h
-    const leftPx = left ? Math.min(t.left, window.innerWidth - w - 8) : Math.max(8, t.right - w)
-    setPos({ position: 'fixed', top, left: Math.max(8, leftPx), right: 'auto' })
+    // a right-aligned list is anchored by its right edge, so it grows leftwards whatever its final width
+    setPos(left ? { position: 'fixed', top, left: Math.max(8, Math.min(t.left, window.innerWidth - w - 8)), right: 'auto' }
+      : { position: 'fixed', top, right: Math.max(8, window.innerWidth - t.right), left: 'auto' })
   }, [open, left])
   const onTriggerKey = (e: ReactKeyboardEvent) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -235,7 +237,7 @@ export function Shape({ name = 'star', size = 56, colour = 'var(--yellow)', styl
 }
 
 export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
-  return <div className="empty"><Shape name="spark" /><h3>{title}</h3><div>{children}</div>{action && <div style={{ marginTop: 14 }}>{action}</div>}</div>
+  return <div className="empty"><Shape name="spark" /><p className="empty-t">{title}</p><div>{children}</div>{action && <div style={{ marginTop: 14 }}>{action}</div>}</div>
 }
 
 export function RichText({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {

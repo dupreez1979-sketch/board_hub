@@ -3,7 +3,7 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, FileText, Plus, Trash2 } from 'lucide-react'
 import { can, canSeeFile, canSeeResolution, castResolutionBallot, changeResolutionClose, closeResolution, syncResolutions, log, mutate, newDoc, openResolutionVoting, personName, reopenResolution, sendEmail, setResolutionOutcome, toast, useMe, useStore } from '../store'
 import { OUTCOME_LABEL, OUTCOME_TONE, ago, fmtDate, fmtDateTime, fullName, nowISO, stripHtml, timeOf, toLocalInput, uid } from '../lib'
-import { Avatar, Empty, Field, Menu, Modal, Page, PeoplePicker, PersonSelect, Prose, RichText, Tag, confirmDialog, rowLink } from '../ui'
+import { Avatar, Empty, Field, Menu, Modal, Page, PeoplePicker, PersonSelect, Prose, RichText, Tag, confirmDialog, rowLink, usePageTitle } from '../ui'
 import { BallotModal, Tally } from './AgendaEditor'
 import type { Choice, Resolution } from '../types'
 
@@ -111,7 +111,7 @@ export function Between() {
     && (!outcome || (r.kind === 'resolution' && r.status === 'closed' && r.outcome === outcome)) && r.title.toLowerCase().includes(q.toLowerCase()))
   return (
     <Page title="Between" accent="meetings" sub="Circular resolutions let the board decide without waiting for a meeting. Reports keep the board informed in between."
-      actions={can(me, 'manage') && <Menu trigger={<button className="btn"><Plus size={16} />Add</button>} items={[{ label: 'Circular resolution', onClick: () => setForm('resolution') }, { label: 'Between meeting report', onClick: () => setForm('report') }]} />}>
+      actions={can(me, 'manage') && <Menu trigger={<button className="btn"><Plus size={16} />Add resolution or report</button>} items={[{ label: 'Circular resolution', onClick: () => setForm('resolution') }, { label: 'Between meeting report', onClick: () => setForm('report') }]} />}>
       <div className="card row wrap" style={{ marginBottom: 16 }}>
         <input type="search" aria-label="Search between meetings" style={{ flex: 2, minWidth: 200 }} placeholder="Search" value={q} onChange={e => setQ(e.target.value)} />
         <select aria-label="Type" style={{ flex: 1 }} value={type} onChange={e => setType(e.target.value)}><option value="">All types</option><option value="resolution">Circular resolutions</option><option value="report">Reports</option></select>
@@ -138,10 +138,11 @@ export function BetweenDetail() {
   const me = useMe()
   const s = useStore()
   const r = s.resolutions.find(x => x.id === id)
+  usePageTitle(r ? r.title || 'Untitled draft' : 'Not found')
   const [dlg, setDlg] = useState<'' | 'cast' | 'assist' | 'edit' | 'details' | 'close' | 'reopen'>('')
   const [comment, setComment] = useState('')
   useEffect(() => { syncResolutions() }, [id])
-  if (!r) return <Empty title="Not found" action={<button className="btn small" onClick={() => nav('/between')}>Back</button>} />
+  if (!r) return <Empty title="Not found" action={<button className="btn small" onClick={() => nav('/between')}>Back to between meetings</button>} />
   if (!canSeeResolution(me, r)) return <Navigate to="/between" replace />
   const host = can(me, 'manage')
   const mayComment = r.voters.includes(me.id) || host
@@ -166,7 +167,7 @@ export function BetweenDetail() {
   const withdraw = r.outcome === 'approved' ? ' The approved decision will be taken out of the decisions register until voting closes again.' : ''
   return (
     <>
-      <button className="link small row" style={{ gap: 4, marginBottom: 12, textDecoration: 'none' }} onClick={() => nav('/between')}><ArrowLeft size={14} />Between meetings</button>
+      <button className="link small row" style={{ gap: 4, marginBottom: 12, textDecoration: 'none' }} onClick={() => nav('/between')}><ArrowLeft size={14} />Back to between meetings</button>
       <div className="page-head">
         <div><div className="row" style={{ marginBottom: 10 }}>{report ? <><Tag tone="soft">Report</Tag>{draft && <Tag tone={ST_TONE.draft}>Draft</Tag>}</> : <Tag tone={ST_TONE[r.status]}>{ST_LABEL[r.status]}</Tag>}{r.status === 'closed' && !report && <Tag tone={OUTCOME_TONE[r.outcome]}>{OUTCOME_LABEL[r.outcome]}</Tag>}</div>
           <h1>{r.title || 'Untitled draft'}</h1><div className="sub">Organised by {personName(r.organiser)}{report && !draft && ` · sent ${fmtDateTime(r.opens)}`}{!report && r.closes && ` · voting ${fmtDateTime(r.opens)} to ${fmtDateTime(r.closedAt ?? r.closes)}`}{!report && r.closedAt && timeOf(r.closedAt) < timeOf(r.closes) && ' (closed before the scheduled time)'}</div></div>
@@ -179,7 +180,7 @@ export function BetweenDetail() {
       </div>
       <div className="between-grid">
         <div className="stack">
-          <div className="card stack"><h3>{report ? 'Report' : 'Motion'}</h3>{stripHtml(r.motion) ? <Prose html={r.motion} /> : <p className="muted small">Not written yet.</p>}
+          <div className="card stack"><h2 className="h3">{report ? 'Report' : 'Motion'}</h2>{stripHtml(r.motion) ? <Prose html={r.motion} /> : <p className="muted small">Not written yet.</p>}
             {r.docs.length > 0 && <div className="stack tight">{r.docs.map(d => <div key={d.id} className="docrow"><FileText size={15} /><span className="grow small bold">{d.name}</span><span className="tiny muted">{d.size}</span><button className="link small" onClick={() => toast('Document opened')}>Open</button></div>)}</div>}</div>
           {!report && r.status === 'closed' && (
             <div className="mcard decision"><div className="grow stack tight"><div className="bold">Decision: {r.title}</div>
@@ -188,19 +189,19 @@ export function BetweenDetail() {
               <div className="row small wrap"><Tag tone={OUTCOME_TONE[r.outcome]}>{OUTCOME_LABEL[r.outcome]}</Tag><span className="muted">{fmtDate(r.decisionDate)}</span>{r.auto ? <span className="muted">This outcome was calculated automatically.</span> : <span className="muted">This outcome was set by an administrator.</span>}</div>
               {r.reason && <div className="small">{r.reason}</div>}
               {r.outcome === 'approved' && <div className="tiny muted">Recorded in the decisions register and carried into the minutes of the next board meeting.</div>}</div></div>)}
-          {!report && !draft && <div className="card stack"><h3>Discussion</h3>
+          {!report && !draft && <div className="card stack"><h2 className="h3">Discussion</h2>
             <div className="thread">{r.comments.map(c => <div key={c.id} className="c"><Avatar id={c.by} size="sm" /><div><b>{personName(c.by)}</b> <span className="tiny muted">{ago(c.at)}</span><div>{c.text}</div></div></div>)}
               {r.comments.length === 0 && <p className="muted small">No comments yet.</p>}</div>
             {r.status !== 'closed' && mayComment && <div className="row top"><textarea style={{ minHeight: 44 }} placeholder="Add a comment for the other voters" aria-label="Comment" value={comment} onChange={e => setComment(e.target.value)} />
               <button className="btn small" disabled={!comment.trim()} onClick={postComment}>Post</button></div>}
             <p className="tiny muted">Voters and the organiser are emailed when a comment is posted.</p></div>}
-          {emails.length > 0 && <div className="card flush"><div className="card-h"><h3>Email history</h3></div>
+          {emails.length > 0 && <div className="card flush"><div className="card-h"><h2 className="h3">Email history</h2></div>
             <table className="tbl"><thead><tr><th>Email</th><th>Sent</th><th>Recipients</th></tr></thead><tbody>
               {emails.map(e => { const n = (st: string) => e.recipients.filter(x => x.status === st).length; return <tr key={e.id}><td><div className="bold small">{e.type}</div><div className="tiny muted">{e.sender === 'system' ? 'Sent by Board Hub automatically' : `Sent by ${fullName(s.people.find(p => p.id === e.sender))}`}</div></td><td className="small nowrap">{fmtDateTime(e.at)}</td>
                 <td className="small">{e.recipients.length} · {n('Opened') + n('Clicked')} opened · {n('Clicked')} clicked{n('Bounced') ? ` · ${n('Bounced')} bounced` : ''}</td></tr> })}</tbody></table></div>}
         </div>
         {!report && !draft && <div className="card stack">
-          <h3>Voting</h3>
+          <h2 className="h3">Voting</h2>
           {r.status === 'discussion' && <div className="alert info">Voting opens in <b>{until(r.opens)}</b>. Voters can read the papers and discuss now.</div>}
           {r.status === 'voting' && <div className="alert warn"><span className="grow">{votingOpen ? <>Voting closes in <b>{until(r.closes)}</b></> : <b>The close time has passed. Voting is closing.</b>}</span>
             {host && votingOpen && <button className="btn ghost small" onClick={() => setDlg('close')}>Change close time</button>}</div>}
@@ -214,10 +215,10 @@ export function BetweenDetail() {
           <button className="link small" style={{ alignSelf: 'flex-start' }} onClick={() => setDlg('details')}>See details</button>
           <p className="tiny muted">Valid when at least {rule.participation}% of the voters take part. {r.status === 'closed' ? (r.auto ? `Passed only if support was above ${rule.pass}% of the votes for or against (abstentions are not counted).` : 'The outcome was set by an administrator.') : s.settings.resAuto ? `Passes when support is above ${rule.pass}% of the votes for or against (abstentions are not counted).` : 'The outcome is set by an administrator.'}</p>
         </div>}
-        {report && <div className="card stack"><h3>{draft ? 'Recipients' : 'Sent to'}</h3>{r.voters.map(v => <div key={v} className="row"><Avatar id={v} size="sm" />{personName(v)}</div>)}
+        {report && <div className="card stack"><h2 className="h3">{draft ? 'Recipients' : 'Sent to'}</h2>{r.voters.map(v => <div key={v} className="row"><Avatar id={v} size="sm" />{personName(v)}</div>)}
           {r.voters.length === 0 && <p className="muted small">No recipients chosen yet.</p>}
           <p className="tiny muted">{draft ? 'Not sent yet. ' : ''}Reports are for information. They do not flow into the minutes.</p></div>}
-        {!report && draft && <div className="card stack"><h3>Voters</h3>{r.voters.map(v => <div key={v} className="row"><Avatar id={v} size="sm" />{personName(v)}</div>)}<p className="tiny muted">Not started. Voters are emailed when the resolution starts.</p></div>}
+        {!report && draft && <div className="card stack"><h2 className="h3">Voters</h2>{r.voters.map(v => <div key={v} className="row"><Avatar id={v} size="sm" />{personName(v)}</div>)}<p className="tiny muted">Not started. Voters are emailed when the resolution starts.</p></div>}
       </div>
       {dlg === 'cast' && <BallotModal title="Cast your vote" onCast={(p, c, t) => castResolutionBallot(r.id, p, c, t)} onClose={() => setDlg('')} />}
       {dlg === 'assist' && <BallotModal title="Help a voter" assisted voters={pending} onCast={(p, c, t) => castResolutionBallot(r.id, p, c, t, me.id)} onClose={() => setDlg('')} />}

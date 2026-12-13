@@ -3,7 +3,7 @@ import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-
 import { ArrowLeft, ChevronRight, FileText, Folder as FolderIcon, GripVertical, Lock, Plus, X } from 'lucide-react'
 import { can, canSeeFile, canSeeFolder, docLabels, folderBranch, isLocked, log, mutate, personName, sendEmail, toast, useMe, useStore } from '../store'
 import { fmtDate, fmtDateTime, fullName, nowISO, stageIdx, todayISO, uid } from '../lib'
-import { Check, DateBlock, Empty, Field, Menu, Modal, Page, PeoplePicker, Tabs, Tag, confirmDialog, rowLink } from '../ui'
+import { Check, DateBlock, Empty, Field, Menu, Modal, Page, PeoplePicker, Tabs, Tag, confirmDialog, rowLink, usePageTitle } from '../ui'
 import type { FileDoc, SignField, Signature } from '../types'
 
 const SORT_KEY = 'board-hub-document-sort'
@@ -138,7 +138,7 @@ export function Documents() {
   return (
     <Page title="Documents" actions={tab === 'gov' && <>
       <select aria-label="Sort" value={sort} onChange={e => setSort(e.target.value as 'custom')} style={{ width: 160 }}><option value="custom">Custom order</option><option value="date">By date</option></select>
-      {admin && <Menu trigger={<button className="btn"><Plus size={16} />Add</button>} items={[{ label: 'Add folder', onClick: () => { setName(''); setBoardOnly(false); setDlg({ t: 'folder' }) } }, { label: 'Upload files', onClick: () => fileRef.current?.click() }]} />}</>}>
+      {admin && <Menu trigger={<button className="btn"><Plus size={16} />Add folder or files</button>} items={[{ label: 'Add folder', onClick: () => { setName(''); setBoardOnly(false); setDlg({ t: 'folder' }) } }, { label: 'Upload files', onClick: () => fileRef.current?.click() }]} />}</>}>
       <input ref={fileRef} type="file" hidden multiple accept={ACCEPT} onChange={e => { upload([...(e.target.files ?? [])]); e.target.value = '' }} />
       <input ref={verRef} type="file" hidden accept={ACCEPT} onChange={e => { if (e.target.files?.length) newVersion(); e.target.value = ''; setVerFor('') }} />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: 'gov', label: 'Governance documents' }, { id: 'meet', label: 'Meeting documents' }]} />
@@ -152,7 +152,7 @@ export function Documents() {
               <FolderIcon size={20} fill="var(--yellow)" style={{ flex: 'none' }} /><div className="grow title">{f.name}</div>
               {f.boardOnly && <Tag tone="violet"><Lock size={11} />Board only</Tag>}
               <span className="small muted nowrap">{plural(countIn(f.id), 'file')}</span>
-              <Menu items={[{ label: 'Open', onClick: () => setCur(f.id) }, { label: 'Copy link', onClick: () => copy(docsLink(f.id)) }, ...(admin ? [{ label: 'Rename', onClick: () => { setName(f.name); setDlg({ t: 'rename', folderId: f.id }) } }, { label: 'Move to folder', onClick: () => { setDest(''); setDlg({ t: 'move', folderId: f.id }) } }, 'sep' as const, { label: 'Delete', danger: true, onClick: () => delFolder(f.id, f.name) }] : [])]} />
+              <Menu label={f.name} items={[{ label: 'Open', onClick: () => setCur(f.id) }, { label: 'Copy link', onClick: () => copy(docsLink(f.id)) }, ...(admin ? [{ label: 'Rename', onClick: () => { setName(f.name); setDlg({ t: 'rename', folderId: f.id }) } }, { label: 'Move to folder', onClick: () => { setDest(''); setDlg({ t: 'move', folderId: f.id }) } }, 'sep' as const, { label: 'Delete', danger: true, onClick: () => delFolder(f.id, f.name) }] : [])]} />
             </div>))}
           {files.map((f, i) => (
             <div key={f.id} id={`doc-${f.id}`} className={`lrow ${drag === f.id ? 'dragging' : ''}`} style={highlight === f.id ? { background: 'var(--tint-blue)' } : undefined}
@@ -163,7 +163,7 @@ export function Documents() {
               {f.sign?.status === 'complete' && <Tag tone="teal"><Lock size={11} />Signed</Tag>}
               {f.sign?.status === 'pending' && <Tag tone="yellow">Signatures {f.sign.signed.length} of {f.sign.signers.length}</Tag>}
               {f.sign?.status === 'pending' && f.sign.signers.includes(me.id) && !f.sign.signed.includes(me.id) && <button className="btn small" onClick={() => nav(`/documents/sign/${f.id}`)}>Sign</button>}
-              <Menu items={[{ label: 'Open', onClick: () => nav(`/documents/sign/${f.id}`) }, { label: 'Copy link', onClick: () => copy(`/documents/sign/${f.id}`) },
+              <Menu label={f.name} items={[{ label: 'Open', onClick: () => nav(`/documents/sign/${f.id}`) }, { label: 'Copy link', onClick: () => copy(`/documents/sign/${f.id}`) },
                 { label: 'Download', disabled: !s.settings.allowDownload, hint: 'Downloads are turned off', onClick: () => { toast(`${f.name} downloaded${s.settings.watermark ? `, watermarked for ${fullName(me)}` : ''}`); log('Documents', `Downloaded ${f.name}`) } },
                 { label: 'Versions', onClick: () => setDlg({ t: 'versions', file: f }) },
                 ...(admin ? [
@@ -272,6 +272,7 @@ export function SignPage() {
   const me = useMe()
   const s = useStore()
   const f = s.files.find(x => x.id === fileId)
+  usePageTitle(f?.name)
   // fields placed while setting up a request are kept as a draft on this device, so a refresh or Back does not lose them
   const draftKey = `board-hub-sign-draft-${fileId}`
   const [fields, setFields] = useState<SignField[]>(() => { try { return JSON.parse(sessionStorage.getItem(draftKey) ?? '[]') } catch { return [] } })
@@ -387,8 +388,8 @@ export function SignPage() {
   return (
     <div className="overlay">
       <div className="overlay-bar">
-        <a className="back" onClick={back}><ArrowLeft size={15} />Documents</a>
-        <div className="grow center ttl">{f.name}</div>
+        <button type="button" className="back" onClick={back}><ArrowLeft size={15} />Back to documents</button>
+        <h1 className="grow center ttl">{f.name}</h1>
         {req?.status === 'complete' && <Tag tone="teal"><Lock size={11} />Signed and locked</Tag>}
         {setup && <button className="btn small" disabled={!fields.some(x => x.type === 'signature')} title={fields.some(x => x.type === 'signature') ? undefined : 'Place at least one signature field'} onClick={() => { setSigners(fieldSigners); setSend(true) }}>Send for signature</button>}
         <button className="iconbtn" aria-label="Close" onClick={back}><X size={18} /></button>
@@ -399,7 +400,7 @@ export function SignPage() {
       {iSign && !myDone && <div className="demo-bar sign-bar">Fill in each of your fields to sign. Nothing is shared until you agree and finish.</div>}
       <div className={`reader ${setup || (req && admin) ? '' : 'no-outline'}`}>
         {setup && <div className="outline stack">
-          <h3>Request signatures</h3>
+          <h2 className="h3">Request signatures</h2>
           <Field label="1. Select a signer"><select value={signer} onChange={e => setSigner(e.target.value)}><option value="">Choose a person</option>{s.people.filter(p => !p.removed && canSeeFile(s.folders, p, f)).map(p => <option key={p.id} value={p.id}>{fullName(p)}</option>)}</select></Field>
           <div className="field"><label>2. Choose a field</label><div className="chips">{(Object.keys(TYPE) as SignField['type'][]).map(t => <button key={t} className={`chip ${ftype === t ? 'on' : ''}`} onClick={() => setFtype(t)}>{TYPE[t]}</button>)}</div></div>
           <p className="small muted">3. Click on any page to place the field for that signer. Drag a field to move it, or drag its corner to resize it. Each signer needs at least one signature field.</p>
@@ -407,7 +408,7 @@ export function SignPage() {
             <button className="link small" style={{ alignSelf: 'flex-start' }} onClick={() => setFields([])}>Remove all fields</button></div>}
         </div>}
         {req && admin && !setup && <div className="outline stack">
-          <h3>Signature status</h3>
+          <h2 className="h3">Signature status</h2>
           {req.signers.map(p => <div key={p} className="row"><span className="grow">{personName(p)}</span>{req.signed.includes(p) ? <Tag tone="teal">Signed</Tag> : <Tag tone="yellow">Waiting</Tag>}</div>)}
           {req.status === 'pending' && <><button className="btn ghost small" disabled={remindedToday} title={remindedToday ? 'A reminder was already sent today' : undefined} onClick={remind}>Send reminder</button>
             {req.remindedAt && <p className="tiny muted">Last reminder sent {fmtDateTime(req.remindedAt)}.</p>}

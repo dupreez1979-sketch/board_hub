@@ -7,7 +7,7 @@ import {
 } from '../store'
 import { STAGES, STAGE_LABEL, STAGE_TONE, docLabel, fmtDate, fmtDateTime, fmtDuration, fmtLongDate, fmtTime, fullName, isPast, schedule, stageIdx, toMins, todayISO, uid } from '../lib'
 import { TEMPLATES } from '../seed'
-import { Avatar, Check, Empty, Field, Menu, Modal, Page, PeoplePicker, PersonSelect, Prose, Tabs, Tag, confirmDialog, type MenuItem, rowLink } from '../ui'
+import { Avatar, Check, Empty, Field, Menu, Modal, Page, PeoplePicker, PersonSelect, Prose, Tabs, Tag, confirmDialog, type MenuItem, rowLink, usePageTitle } from '../ui'
 import { MeetingRow } from './Dashboard'
 import { BallotModal, Tally } from './AgendaEditor'
 import type { AgendaItem, Meeting } from '../types'
@@ -43,7 +43,9 @@ export function Meetings() {
       <Tabs value={tab} onChange={setTab} tabs={[{ id: 'upcoming', label: 'Upcoming', count: upcoming.length }, { id: 'past', label: 'Past', count: past.length }]} />
       <div className="card flush pop">
         {shown.map(m => <MeetingRow key={m.id} m={m} />)}
-        {shown.length === 0 && <Empty title="No meetings yet" action={can(me, 'manage') && <button className="btn small" onClick={() => setAdding(true)}>Add a meeting</button>}>Schedule a meeting to start building its agenda.</Empty>}
+        {shown.length === 0 && (can(me, 'manage')
+          ? <Empty title={tab === 'past' ? 'No past meetings' : 'No meetings yet'} action={tab !== 'past' && <button className="btn small" onClick={() => setAdding(true)}>Add meeting</button>}>{tab === 'past' ? 'Meetings move here once their date has passed.' : 'Schedule a meeting to start building its agenda.'}</Empty>
+          : <Empty title={tab === 'past' ? 'No past meetings' : 'Nothing published yet'}>{tab === 'past' ? 'Past meetings you attended will appear here.' : 'Meetings appear here once their agenda is published.'}</Empty>)}
       </div>
       {adding && <MeetingForm onClose={() => setAdding(false)} />}
     </Page>
@@ -67,6 +69,8 @@ function MeetingForm({ onClose, meeting, onCreated, committeeId }: { onClose: ()
     log('Settings', `Added the meeting location ${newLoc.name.trim()}`)
     set({ locationId: id }); setNewLoc(null)
   }
+  // why the save button is not available yet, shown beside it
+  const blocked = !f.title.trim() ? 'Add a meeting title.' : !f.date ? 'Choose a date.' : !(dur > 0) ? 'The close time must be after the start time.' : ''
   const save = async () => {
     const title = f.title.trim()
     if (meeting) {
@@ -96,9 +100,9 @@ function MeetingForm({ onClose, meeting, onCreated, committeeId }: { onClose: ()
     if (onCreated) onCreated(id); else nav(`/meetings/${id}`)
   }
   return (
-    <Modal title={meeting ? 'Edit meeting details' : 'Add a meeting'} onClose={onClose}
-      footer={<><button className="btn ghost small" onClick={onClose}>Cancel</button><button className="btn small" disabled={!f.title.trim() || !f.date || !(dur > 0)} onClick={save}>{meeting ? 'Save' : 'Add meeting'}</button></>}>
-      <Field label="Meeting title"><input type="text" maxLength={75} value={f.title} onChange={e => set({ title: e.target.value })} placeholder="February Board Meeting" autoFocus /></Field>
+    <Modal title={meeting ? 'Edit meeting details' : 'Add meeting'} onClose={onClose}
+      footer={<>{blocked && <span className="small muted" role="status" style={{ marginRight: 'auto', alignSelf: 'center' }}>{blocked}</span>}<button className="btn ghost small" onClick={onClose}>Cancel</button><button className="btn small" disabled={!!blocked} onClick={save}>{meeting ? 'Save' : 'Add meeting'}</button></>}>
+      <Field label="Meeting title" hint={`${f.title.length} of 75 characters`}><input type="text" maxLength={75} value={f.title} onChange={e => set({ title: e.target.value })} placeholder="February Board Meeting" autoFocus /></Field>
       {!meeting && <Field label="Board or committee"><select value={f.committeeId ?? ''} disabled={!!onCreated} onChange={e => set({ committeeId: e.target.value || undefined })}>
         <option value="">Board</option>{s.committees.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>}
       <div className="grid3">
@@ -245,6 +249,7 @@ export function MeetingPage() {
   const me = useMe()
   const s = useStore()
   const m = s.meetings.find(x => x.id === id)
+  usePageTitle(m ? m.title : 'Meeting not found')
   const start = (useLocation().state as { dlg?: 'tasks' | 'published' } | null)?.dlg ?? null
   const [dlg, setDlg] = useState<null | 'build' | 'notice' | 'edit' | 'published' | 'emailPack' | 'emailAgenda' | 'emailMinutes' | 'tasks' | 'log' | 'addPeople'>(start)
   const [over, setOver] = useState('')
@@ -338,15 +343,15 @@ export function MeetingPage() {
       {m[kind].map(pid => { const p = person(pid); return (
         <div key={pid} className="pcard" draggable={edit} onDragStart={e => e.dataTransfer.setData('text/plain', pid)}>
           <Avatar id={pid} size="sm" /><div className="grow"><div className="bold small">{fullName(p)}</div><div className="tiny muted">{[p?.position, p?.boardMember && !/board member/i.test(p.position) ? 'Board member' : ''].filter(Boolean).join(', ')}</div></div>
-          {edit && <Menu items={[{ label: kind === 'attendees' ? 'Move to apologies' : 'Move to attending', onClick: () => move(pid, kind === 'attendees' ? 'apologies' : 'attendees') }, { label: 'Remove from meeting', danger: true, onClick: () => move(pid, 'remove') }]} />}
+          {edit && <Menu label={fullName(p)} items={[{ label: kind === 'attendees' ? 'Move to apologies' : 'Move to attending', onClick: () => move(pid, kind === 'attendees' ? 'apologies' : 'attendees') }, { label: 'Remove from meeting', danger: true, onClick: () => move(pid, 'remove') }]} />}
         </div>) })}
-      {m[kind].length === 0 && <div className="small muted" style={{ padding: 8 }}>{kind === 'apologies' ? 'No apologies. Drag a person here to record one.' : 'Nobody yet.'}</div>}
+      {m[kind].length === 0 && <div className="small muted" style={{ padding: 8 }}>{kind === 'apologies' ? (edit ? 'No apologies. Drag a person here to record one.' : 'No apologies.') : 'Nobody yet.'}</div>}
     </div>
   )
 
   return (
     <>
-      <button className="link small row" style={{ gap: 4, marginBottom: 12, textDecoration: 'none' }} onClick={() => nav('/meetings')}><ArrowLeft size={14} />All meetings</button>
+      <button className="link small row" style={{ gap: 4, marginBottom: 12, textDecoration: 'none' }} onClick={() => nav('/meetings')}><ArrowLeft size={14} />Back to meetings</button>
       <div className="page-head">
         <div>
           <div className="row" style={{ marginBottom: 10 }}><Tag tone={STAGE_TONE[m.stage]}>{locked && <Lock size={11} />}{STAGE_LABEL[m.stage]}</Tag>
@@ -381,7 +386,7 @@ export function MeetingPage() {
       <div className="meeting-grid">
         <div className="stack">
           <div className="card flush">
-            <div className="card-h"><h3>Details</h3>{edit && <button className="btn ghost small flat" onClick={() => setDlg('edit')}>Edit</button>}</div>
+            <div className="card-h"><h2 className="h3">Details</h2>{edit && <button className="btn ghost small flat" onClick={() => setDlg('edit')}>Edit</button>}</div>
             <div style={{ padding: 20 }} className="stack tight">
               <div><span className="label">Location</span><div>{m.remoteOnly ? 'Remote meeting only' : <>{loc?.name}<span className="muted small"> · {loc?.detail}</span></>}</div><div className="tiny muted">{loc?.timeZone}</div></div>
               {m.videoUrl && <div><span className="label">Video link</span><div className="row" style={{ gap: 6 }}><Video size={14} style={{ flex: 'none' }} />{/^https?:\/\//i.test(m.videoUrl) ? <a className="small wrap-any" href={m.videoUrl} target="_blank" rel="noopener noreferrer">{m.videoUrl}</a> : <span className="small wrap-any">{m.videoUrl}</span>}
@@ -393,7 +398,7 @@ export function MeetingPage() {
             </div>
           </div>
           <div className="card flush">
-            <div className="card-h"><h3>Documents</h3>
+            <div className="card-h"><h2 className="h3">Documents</h2>
               {m.viewedBy.length > 0 && <span className="row small" style={{ gap: 8 }}>Viewed by {m.viewedBy.length}<span className="avatars">{m.viewedBy.slice(0, 6).map(v => <Avatar key={v} id={v} size="sm" />)}</span></span>}</div>
             {[{ n: 'Agenda', ok: si >= 1, to: 'view/agenda' }, { n: 'Simple agenda', ok: si >= 1, to: 'view/simple' }, { n: 'Board pack', ok: !!m.pack, to: 'pack' }, { n: 'Minutes', ok: si >= 3, to: 'view/minutes' }].filter(x => x.ok).map(x => (
               <div key={x.n} className="lrow click" style={{ padding: '10px 20px' }} {...rowLink(() => nav(`/meetings/${m.id}/${x.to}`))}>
@@ -408,7 +413,7 @@ export function MeetingPage() {
           <MeetingVotes m={m} />
         </div>
         <div className="card flush">
-          <div className="card-h"><h3>People</h3>{edit && <button className="btn ghost small flat" onClick={() => setDlg('addPeople')}><Plus size={14} />Add from people list</button>}</div>
+          <div className="card-h"><h2 className="h3">People</h2>{edit && <button className="btn ghost small flat" onClick={() => setDlg('addPeople')}><Plus size={14} />Add from people list</button>}</div>
           <div style={{ padding: 20 }}><div className="cols-attend"><AttCol kind="attendees" /><AttCol kind="apologies" /></div>
             <Quorum m={m} />
             {edit && <p className="tiny muted" style={{ marginTop: 10 }}>Drag a person between the columns to record an apology.</p>}</div>
@@ -456,7 +461,7 @@ function MeetingVotes({ m }: { m: Meeting }) {
   if (!items.length) return null
   return (
     <div className="card flush">
-      <div className="card-h"><h3>Votes</h3></div>
+      <div className="card-h"><h2 className="h3">Votes</h2></div>
       {items.map(it => { const v = it.vote!, mine = v.ballots.find(b => b.person === me.id); return (
         <div key={it.id} className="stack tight" style={{ padding: '14px 20px', borderTop: '1px solid var(--line)' }}>
           <div className="spread"><b>{it.title}</b><Tag tone={v.status === 'open' ? 'blue' : 'teal'}>{v.status === 'open' ? 'Voting in progress' : 'Vote closed'}</Tag></div>
@@ -486,7 +491,7 @@ export function EmailHistory() {
   const cur = list.find(e => e.id === sel) ?? list[0]
   const name = (pid: string) => (pid === 'system' ? 'Board Hub (automatic)' : fullName(s.people.find(p => p.id === pid)))
   return (
-    <Page title="Email" accent="history" sub={m?.title} actions={<button className="btn ghost small" onClick={() => nav(`/meetings/${id}`)}><ArrowLeft size={14} />Back to meeting</button>}>
+    <Page title="Email" accent="history" sub={m?.title} actions={<button className="btn ghost small" onClick={() => nav(`/meetings/${id}`)}><ArrowLeft size={14} />{m ? `Back to ${m.title}` : 'Back to meetings'}</button>}>
       {all.length === 0 ? <div className="card"><Empty title="Nothing sent yet">Notices, board pack emails and reminders for this meeting will be listed here.</Empty></div> : (
         <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: 20, alignItems: 'start' }}>
           <div className="card flush">
@@ -495,7 +500,7 @@ export function EmailHistory() {
               <div className="grow"><div className="title" style={{ fontSize: 14 }}>{e.type}</div><div className="tiny muted">{fmtDateTime(e.at)} · {e.recipients.length} recipients</div></div></div>)}
           </div>
           {cur && <div className="card flush">
-            <div className="card-h"><h3>{cur.type}</h3><span className="small">Sent by {name(cur.sender)}</span></div>
+            <div className="card-h"><h2 className="h3">{cur.type}</h2><span className="small">Sent by {name(cur.sender)}</span></div>
             <div style={{ padding: 20 }}><p style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{cur.message}</p></div>
             <table className="tbl"><thead><tr><th>Recipient</th><th>Email</th><th>Status</th></tr></thead><tbody>
               {cur.recipients.map(r => { const p = s.people.find(x => x.id === r.person); return <tr key={r.person}><td>{fullName(p)}</td><td className="muted">{p?.email}</td><td><Tag tone={r.status === 'Bounced' ? 'hot' : r.status === 'Delivered' ? 'soft' : 'teal'}>{r.status}</Tag></td></tr> })}

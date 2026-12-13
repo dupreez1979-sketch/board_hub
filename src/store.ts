@@ -432,7 +432,10 @@ export function confirmMinutes(inMeetingId: string, itemId: string, targetId: st
   if (result === 'postponed') log('Meetings', `Postponed confirmation of the minutes of ${title} at ${at}`)
   else {
     log('Meetings', `Confirmed minutes of ${title} at ${at}`)
-    if (signers.length) log('Documents', `Requested signatures on the confirmed minutes of ${title} from ${signers.map(personName).join(', ')}`)
+    if (signers.length) {
+      log('Documents', `Requested signatures on the confirmed minutes of ${title} from ${signers.map(personName).join(', ')}`)
+      sendEmail('Signature request', signers, `You have been asked to sign the confirmed minutes of ${title}. Sign in to Board Hub and open To sign.`, { meetingId: inMeetingId })
+    }
   }
   return true
 }

@@ -71,7 +71,7 @@ export function Actions() {
           <div key={m.id} id={`action-${m.id}`} className="card action-card">
             <div className="row top">
               <div className="grow stack tight">
-                <div className="row wrap"><h3>{m.title}</h3>{isOverdue(m) && <Tag tone="hot">Overdue</Tag>}</div>
+                <div className="row wrap"><h2 className="h3">{m.title}</h2>{isOverdue(m) && <Tag tone="hot">Overdue</Tag>}</div>
                 {m.body && <Prose html={m.body} />}
                 <div className="row wrap small">
                   <span className="row" style={{ gap: 6 }}>{m.owners?.map(o => <Avatar key={o} id={o} size="sm" />)}{m.owners?.map(personName).join(', ') || 'Unassigned'}</span>
@@ -84,7 +84,7 @@ export function Actions() {
               </div>
               <select aria-label="Status" value={m.status} disabled={!canStatus(a)} onChange={e => setStatus(a, e.target.value as ActionStatus)} style={{ width: 150 }}>
                 {Object.entries(STATUS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-              <Menu items={[{ label: 'Add update', disabled: !canStatus(a), hint: 'Only the owner or an administrator can add updates', onClick: () => { setText(''); setDlg({ a, mode: 'update' }) } },
+              <Menu label={m.title} items={[{ label: 'Add update', disabled: !canStatus(a), hint: 'Only the owner or an administrator can add updates', onClick: () => { setText(''); setDlg({ a, mode: 'update' }) } },
                 { label: 'Edit', disabled: !canEdit(a), hint: editHint(a), onClick: () => { setDraft({ ...m }); setDlg({ a, mode: 'edit' }) } },
                 ...(can(me, 'anyAction') && bucket(m) === 'current' ? [{ label: 'Send reminder', disabled: !m.owners?.length, hint: 'This action has no owner', onClick: () => sendActionReminder(a.meeting.id, a.item.id, m.id) }] : []),
                 'sep', { label: 'Go to meeting', onClick: () => nav(`/meetings/${a.meeting.id}`) }, { label: 'Go to minute', onClick: () => nav(`/meetings/${a.meeting.id}/view/minutes`) }]} />
@@ -133,7 +133,7 @@ export function Decisions() {
             <td><Tag tone={d.type === 'Meeting' ? 'soft' : 'violet'}>{d.type}</Tag></td>
             <td><div className="bold"><button className="link rowtitle" onClick={e => { e.stopPropagation(); open(d) }}>{d.title}</button></div><div className="small muted">{stripHtml(d.body).slice(0, 110)}</div></td>
             <td className="nowrap">{fmtDate(d.date)}</td><td><Tag tone={OUTCOME_TONE[d.outcome]}>{OUTCOME_LABEL[d.outcome]}</Tag></td>
-            <td><Menu items={d.resolutionId ? [{ label: 'Go to resolution', onClick: () => open(d) }] : [{ label: 'Go to meeting', onClick: () => nav(`/meetings/${d.meetingId}`) }, { label: 'Go to minute', onClick: () => open(d) }]} /></td></tr>)}
+            <td><Menu label={d.title} items={d.resolutionId ? [{ label: 'Go to resolution', onClick: () => open(d) }] : [{ label: 'Go to meeting', onClick: () => nav(`/meetings/${d.meetingId}`) }, { label: 'Go to minute', onClick: () => open(d) }]} /></td></tr>)}
         </tbody></table>
         {rows.length === 0 && <Empty title="No decisions found">Try a wider date range.</Empty>}
       </div>

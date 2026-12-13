@@ -3,7 +3,7 @@ import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-
 import { ArrowLeft, ChevronLeft, ChevronRight, Download, Eraser, FileSpreadsheet, Highlighter, Lock, MessageSquare, PanelLeft, PenLine, Pencil, Printer, Search, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { buildPack, can, canSeeMeeting, download, itemPapers, mutate, pageKey, personName, publishAgenda, resolutionsCarriedInto, useMe, useStore, type PackPos } from '../store'
 import { OUTCOME_LABEL, PURPOSE_LABEL, STAGE_LABEL, STATUS_LABEL, fmtDate, fmtDateTime, fmtLongDate, fmtMins, fmtTime, fullName, nowISO, schedule, stageIdx, stripHtml, uid } from '../lib'
-import { Menu, Modal, Prose, confirmDialog } from '../ui'
+import { Menu, Modal, Prose, confirmDialog, usePageTitle, anyModalOpen } from '../ui'
 import type { Annotation, Interest, Meeting, Pack, PackAction, PackPage, PackSnapshot } from '../types'
 
 /** A meeting as a document shows it: live, or frozen in a board pack. */
@@ -37,13 +37,13 @@ export function AgendaBody({ m, simple, refs = [] }: { m: MC; simple?: boolean; 
   return (
     <>
       <Logo />
-      <div className="doc-title">{draft ? (simple ? 'Draft simple agenda' : 'Draft agenda') : simple ? 'Simple agenda' : 'Agenda'}</div>
+      <h2 className="doc-title">{draft ? (simple ? 'Draft simple agenda' : 'Draft agenda') : simple ? 'Simple agenda' : 'Agenda'}</h2>
       <div className="bold">{m.title}</div>
       <MetaTable m={m} />
       {m.notes && <p>{m.notes}</p>}
       {m.sections.map((sec, si) => (
         <div key={sec.id}>
-          <div className="sec-h">{si + 1}. {sec.title}</div>
+          <h3 className="sec-h">{si + 1}. {sec.title}</h3>
           {sec.items.map(it => (
             <div key={it.id} className="it">
               <div className="it-h"><span>{sch[it.id].num} {it.title}</span><span className="nowrap">{fmtMins(sch[it.id].start)} ({it.duration} min)</span></div>
@@ -55,7 +55,7 @@ export function AgendaBody({ m, simple, refs = [] }: { m: MC; simple?: boolean; 
           ))}
         </div>
       ))}
-      <div className="sec-h">Close</div>
+      <h3 className="sec-h">Close</h3>
       <div className="it"><div className="it-h"><span>Close the meeting</span><span>{fmtTime(m.close)}</span></div>
         {m.closeItem.nextMeetingId && <NextMeeting id={m.closeItem.nextMeetingId} />}{m.closeItem.note && <p>{m.closeItem.note}</p>}</div>
     </>
@@ -75,13 +75,13 @@ export function MinutesBody({ m }: { m: MC }) {
   return (
     <>
       <Logo />
-      <div className="doc-title">{title}</div>
+      <h2 className="doc-title">{title}</h2>
       <div className="bold">{m.title}</div>
       <MetaTable m={m} />
       {m.stage === 'confirmed' && <p className="small"><b>Confirmed on {fmtDate(m.confirmedOn)}.</b>{m.correction && <> Confirmed with the following corrections: {m.correction}</>}</p>}
       {m.sections.map((sec, si) => (
         <div key={sec.id}>
-          <div className="sec-h">{si + 1}. {sec.title}</div>
+          <h3 className="sec-h">{si + 1}. {sec.title}</h3>
           {sec.items.map(it => (
             <div key={it.id} className="it">
               <div className="it-h"><span>{sch[it.id].num} {it.title}</span></div>
@@ -99,7 +99,7 @@ export function MinutesBody({ m }: { m: MC }) {
         </div>
       ))}
       {circular.length > 0 && <>
-        <div className="sec-h">Circular resolutions passed since the last meeting</div>
+        <h3 className="sec-h">Circular resolutions passed since the last meeting</h3>
         {circular.map(r => (
           <div key={r.id} className="min decision">
             <b>Decision: {r.title}</b>
@@ -108,11 +108,11 @@ export function MinutesBody({ m }: { m: MC }) {
           </div>
         ))}
       </>}
-      <div className="sec-h">Close</div>
+      <h3 className="sec-h">Close</h3>
       <p>The meeting closed at {fmtTime(m.close)}.{m.closeItem.note && ` ${m.closeItem.note}`}</p>
       {m.closeItem.nextMeetingId && <NextMeeting id={m.closeItem.nextMeetingId} />}
       {m.closeItem.includeActions && raised.length > 0 && <>
-        <div className="sec-h">Actions raised in this meeting</div>
+        <h3 className="sec-h">Actions raised in this meeting</h3>
         <table className="grid"><thead><tr><th>Action</th><th>Owner</th><th>Due</th></tr></thead><tbody>
           {raised.map(a => <tr key={a.minute.id}><td>{a.minute.title}</td><td>{a.minute.owners?.map(personName).join(', ')}</td><td className="nowrap">{fmtDate(a.minute.dueDate)}</td></tr>)}</tbody></table></>}
     </>
@@ -120,13 +120,13 @@ export function MinutesBody({ m }: { m: MC }) {
 }
 
 function InterestsBody({ rows }: { rows: Interest[] }) {
-  return (<><div className="doc-title" style={{ fontSize: 22 }}>Register of interests</div><p className="small">Interests of directors and officers, including actual, potential or perceived conflicts.</p>
+  return (<><h2 className="doc-title" style={{ fontSize: 22 }}>Register of interests</h2><p className="small">Interests of directors and officers, including actual, potential or perceived conflicts.</p>
     <table className="grid"><thead><tr><th>Person</th><th>Organisation</th><th>Nature of interest</th><th>Notified</th></tr></thead><tbody>
       {rows.map(i => <tr key={i.id}><td>{i.personId ? personName(i.personId) : i.personName}</td><td>{i.organisation}</td><td>{i.nature}</td><td className="nowrap">{fmtDate(i.notified)}</td></tr>)}
       {rows.length === 0 && <tr><td colSpan={4}>No interests were recorded when this pack was built.</td></tr>}</tbody></table></>)
 }
 function ActionsBody({ rows }: { rows: PackAction[] }) {
-  return (<><div className="doc-title" style={{ fontSize: 22 }}>Action list</div>
+  return (<><h2 className="doc-title" style={{ fontSize: 22 }}>Action list</h2>
     <table className="grid"><thead><tr><th>Action</th><th>From</th><th>Owner</th><th>Due</th><th>Completed</th><th>Status</th></tr></thead><tbody>
       {rows.map(a => <tr key={a.id}><td><b>{a.title}</b>{a.body && <div className="tiny">{stripHtml(a.body)}</div>}</td><td>{a.from}</td><td>{a.owners.map(personName).join(', ')}</td><td className="nowrap">{fmtDate(a.dueDate)}</td><td className="nowrap">{a.status === 'done' ? fmtDate(a.completedAt) : ''}</td><td>{STATUS_LABEL[a.status ?? 'not_started']}</td></tr>)}
       {rows.length === 0 && <tr><td colSpan={6}>No actions matched the filters for this item when this pack was built.</td></tr>}</tbody></table></>)
@@ -151,9 +151,9 @@ function PackSheet({ pack, snap, pg, index, zoom, openedAt, onAgenda, onLink, ch
     <div className="sheet" id={`pg-${index}`} style={{ zoom }}>
       {pg.kind === 'doc' && <div className="stamp">{item?.title} · {pg.label} · <button className="link tiny noprint" onClick={onAgenda}>Agenda</button></div>}
       {pg.kind === 'cover' && <div style={{ paddingTop: 220 }}><img src="/logos/initiative-pink.png" alt="National Children's Theatre Initiative" style={{ height: 84 }} />
-        <h1 style={{ fontSize: 64, marginTop: 40 }}>Board <em>pack</em></h1><div style={{ fontSize: 22, fontWeight: 600, marginTop: 18 }}>{pm.title}</div><div style={{ fontSize: 17 }}>{fmtLongDate(pm.date)}</div>
+        <h2 className="cover-t" style={{ fontSize: 64, marginTop: 40 }}>Board <em>pack</em></h2><div style={{ fontSize: 22, fontWeight: 600, marginTop: 18 }}>{pm.title}</div><div style={{ fontSize: 17 }}>{fmtLongDate(pm.date)}</div>
         <div className="small muted" style={{ marginTop: 40 }}>Confidential. Prepared for the board of the {settings.orgName}. Version {pack.version}, built {fmtDateTime(pack.generatedAt)}.</div></div>}
-      {pg.kind === 'index' && <><div className="doc-title">Index</div>
+      {pg.kind === 'index' && <><h2 className="doc-title">Index</h2>
         <table className="grid"><tbody>
           {[['Cover page', 1], ['Index', 2], ['Agenda', 3]].map(([t, n]) => <tr key={t}><td>{t}</td><td style={{ textAlign: 'right' }}>{n}</td></tr>)}
           <tr><td colSpan={2} className="bold" style={{ paddingTop: 16 }}>Attached documents</td></tr>
@@ -168,7 +168,7 @@ function PackSheet({ pack, snap, pg, index, zoom, openedAt, onAgenda, onLink, ch
       {pg.kind === 'doc' && pg.generated === 'actions' && <ActionsBody rows={snap.actions[pg.itemId ?? ''] ?? []} />}
       {pg.kind === 'doc' && pg.generated && <p className="tiny muted" style={{ marginTop: 16 }}>Generated on {fmtDateTime(pack.generatedAt)}</p>}
       {pg.kind === 'doc' && !pg.generated && <>
-        <div className="doc-title" style={{ fontSize: 24 }}>{pg.title.replace(/\.[a-z]+$/i, '')}</div><p className="small muted">Page {pg.docPage} of this paper. Uploaded papers appear here in full once file storage is connected.</p>
+        <h2 className="doc-title" style={{ fontSize: 24 }}>{pg.title.replace(/\.[a-z]+$/i, '')}</h2><p className="small muted">Page {pg.docPage} of this paper. Uploaded papers appear here in full once file storage is connected.</p>
         {Array.from({ length: 26 }, (_, i) => <div key={i} className="skel" style={{ width: `${[100, 96, 99, 91, 100, 62][(i + (pg.docPage ?? 0)) % 6]}%`, marginBottom: i % 6 === 5 ? 26 : 11 }} />)}</>}
       {pg.kind !== 'cover' && <Watermark at={openedAt} />}
       <div className="foot"><span>{org} · {pm.title}</span><span>Page {index + 1} of {pack.pages.length}</span></div>
@@ -243,6 +243,7 @@ export function PackReader() {
   const me = useMe()
   const s = useStore()
   const m = s.meetings.find(x => x.id === id)
+  usePageTitle(m && `Board pack: ${m.title}`)
   const k = `${id}:${me.id}`
   // ?v= opens an earlier version, when it is still kept
   const v = Number(params.get('v') || 0)
@@ -252,6 +253,8 @@ export function PackReader() {
   const pages = pack?.pages ?? []
   const total = pages.length
   const [start] = useState(() => resumeAt(s.packPos[k], pack, !!old))
+  // the reading position belongs to the person who opened the reader; ignore the brief moment after "Viewing as" changes
+  const openedKey = useRef(k)
   const [page, setPage] = useState(start.page)
   const cur = Math.max(0, Math.min(total - 1, page))
   const [pageText, setPageText] = useState(String(cur + 1))
@@ -268,7 +271,7 @@ export function PackReader() {
   const [ww, setWw] = useState(0)
   const wrap = useRef<HTMLDivElement>(null)
   useEffect(() => setPageText(String(cur + 1)), [cur])
-  useEffect(() => { if (pack && !old) mutate(st => { st.packPos[k] = { page: cur, version: pack.version, key: pageKey(pack.pages[cur]) } }) }, [cur, k, pack?.version, old])
+  useEffect(() => { if (pack && !old && k === openedKey.current) mutate(st => { st.packPos[k] = { page: cur, version: pack.version, key: pageKey(pack.pages[cur]) } }) }, [cur, k, pack?.version, old])
   // 'Viewed by' on the meeting page counts people who opened the board pack, not people who opened the meeting page
   const canRead = !!m?.pack && (canSeeMeeting(me, m) || can(me, 'manage'))
   useEffect(() => { if (canRead && m && !m.viewedBy.includes(me.id)) mutate(st => { st.meetings.find(x => x.id === m.id)?.viewedBy.push(me.id) }) }, [canRead, m?.id, me.id])
@@ -289,7 +292,10 @@ export function PackReader() {
   const atEnd = mode === 'double' ? spread + 2 >= total : cur >= total - 1
   keys.current = e => {
     const t = e.target as HTMLElement
-    if (t.closest('input, textarea, select, [contenteditable], .modal-back')) return
+    if (anyModalOpen() || t.closest('.modal-back, .menu')) return
+    // Escape leaves the reader, even from the find box
+    if (e.key === 'Escape') { e.preventDefault(); nav(`/meetings/${m.id}`); return }
+    if (t.closest('input, textarea, select, [contenteditable]')) return
     const map: Record<string, () => void> = { ArrowRight: next, ArrowLeft: prev, PageDown: next, PageUp: prev, Home: () => go(0), End: () => go(total - 1) }
     if (!map[e.key]) return
     e.preventDefault()
@@ -336,8 +342,8 @@ export function PackReader() {
   return (
     <div className={`overlay ${allowed ? '' : 'print-blocked'}`}>
       <div className="overlay-bar">
-        <a className="back" onClick={() => nav(`/meetings/${m.id}`)}><ArrowLeft size={15} /><span className="ellipsis">{m.title} | {fmtDate(m.date)}</span></a>
-        <div className="grow center ttl">Board pack {m.stage === 'confirmed' && <Lock size={14} />}</div>
+        <button type="button" className="back" onClick={() => nav(`/meetings/${m.id}`)}><ArrowLeft size={15} /><span className="ellipsis">Back to {m.title} | {fmtDate(m.date)}</span></button>
+        <h1 className="grow center ttl">Board pack<span className="sr-only">: {m.title}</span> {m.stage === 'confirmed' && <Lock size={14} aria-label="Locked" />}</h1>
         <span className="tiny nowrap" style={{ opacity: 0.8 }}>Version {pack.version}</span>
         <button className="iconbtn" aria-label="Close" onClick={() => nav(`/meetings/${m.id}`)}><X size={18} /></button>
       </div>
@@ -360,7 +366,7 @@ export function PackReader() {
         {annot ? <span className="row wrap" style={{ gap: 6 }}>
           <T t="pen" icon={PenLine} label="Pen" /><T t="highlight" icon={Highlighter} label="Highlighter" /><T t="comment" icon={MessageSquare} label="Note" /><T t="erase" icon={Eraser} label="Eraser" />
           {tool !== 'erase' && COLOURS.map(({ c, n }) => <button key={c} aria-label={`${n} colour`} aria-pressed={colour === c} title={n} onClick={() => setColour(c)} style={{ width: 20, height: 20, borderRadius: '50%', background: c, border: colour === c ? '3px solid var(--yellow)' : '2px solid var(--ink)', cursor: 'pointer', flex: 'none' }} />)}
-          <Menu items={[{ label: `Delete my notes (${myNotes})`, danger: true, disabled: !myNotes, hint: 'You have no notes in this pack', onClick: deleteNotes }]} />
+          <Menu label="my notes" items={[{ label: `Delete my notes (${myNotes})`, danger: true, disabled: !myNotes, hint: 'You have no notes in this pack', onClick: deleteNotes }]} />
           <button className="btn small flat" onClick={() => setAnnot(false)}>Done</button>
         </span> : <button className="btn ghost small flat" onClick={() => setAnnot(true)}><Pencil size={14} />Annotate</button>}
         {!allowed ? dlButton : myNotes ? <Menu trigger={dlButton} items={[{ label: 'Download without my notes', onClick: () => download(what) }, { label: `Download with my notes (${myNotes})`, onClick: () => download(what, { notes: true }) }]} />
@@ -406,6 +412,7 @@ export function DocView() {
   const s = useStore()
   const [openedAt] = useState(nowISO)
   const m = s.meetings.find(x => x.id === id)
+  usePageTitle(m && `${kind === 'minutes' ? 'Minutes' : kind === 'simple' ? 'Simple agenda' : 'Agenda'}: ${m.title}`)
   // the agenda views need a built agenda, the minutes need minute taking to have started, and other view names are not documents
   if (!m || !(canSeeMeeting(me, m) || can(me, 'manage')) || !DOC_KINDS.includes(kind) || stageIdx(m.stage) < (kind === 'minutes' ? 3 : 1)) return <Navigate to={`/meetings/${id}`} />
   const name = kind === 'minutes' ? STAGE_LABEL[m.stage].replace('Minutes confirmed', 'Confirmed minutes') : kind === 'simple' ? (m.stage === 'draft_agenda' ? 'Draft simple agenda' : 'Simple agenda') : m.stage === 'draft_agenda' ? 'Draft agenda' : 'Agenda'
@@ -415,8 +422,8 @@ export function DocView() {
   return (
     <div className={`overlay ${allowed ? '' : 'print-blocked'}`}>
       <div className="overlay-bar">
-        <a className="back" onClick={() => nav(`/meetings/${m.id}`)}><ArrowLeft size={15} /><span className="ellipsis">{m.title} | {fmtDate(m.date)}</span></a>
-        <div className="grow center ttl">{name} {m.stage === 'confirmed' && <Lock size={14} />}</div>
+        <button type="button" className="back" onClick={() => nav(`/meetings/${m.id}`)}><ArrowLeft size={15} /><span className="ellipsis">Back to {m.title} | {fmtDate(m.date)}</span></button>
+        <h1 className="grow center ttl">{name}<span className="sr-only">: {m.title}</span> {m.stage === 'confirmed' && <Lock size={14} aria-label="Locked" />}</h1>
         <button className="btn ghost small" disabled={!allowed} title={off} onClick={() => { if (download(what, { print: true })) window.print() }}><Printer size={14} />Print</button>
         <button className="btn ghost small" disabled={!allowed} title={off} onClick={() => download(what)}><Download size={14} />Download</button>
         <button className="iconbtn" aria-label="Close" onClick={() => nav(`/meetings/${m.id}`)}><X size={18} /></button>

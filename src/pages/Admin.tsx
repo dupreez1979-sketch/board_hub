@@ -67,7 +67,7 @@ export function WorkPlan() {
             {s.topics.filter(t => t.month === mi).map(t => { const linked = topicMeetings(t).map(id => s.meetings.find(x => x.id === id)).filter(x => !!x); return (
               <div key={t.id} className="topic" draggable={manage} onDragStart={() => setDrag(t.id)}>
                 <div className="row" style={{ alignItems: 'flex-start' }}><span className="grow bold">{t.title}</span>
-                  {manage && <Menu items={[{ label: 'Add to an agenda', onClick: () => { setTarget(openMeetings.find(m => !already(t, m.id))?.id ?? ''); setPush(t) } }, { label: 'Edit', onClick: () => setEdit(t) }, 'sep', { label: 'Delete', danger: true, onClick: async () => { if (await confirmDialog('Delete this topic?', `"${t.title}" will be removed from the work plan.`, 'Delete')) { mutate(st => { st.topics = st.topics.filter(x => x.id !== t.id) }); log('Work plan', `Deleted topic "${t.title}" from ${MONTHS[t.month]}`) } } }]} />}</div>
+                  {manage && <Menu label={t.title} items={[{ label: 'Add to an agenda', onClick: () => { setTarget(openMeetings.find(m => !already(t, m.id))?.id ?? ''); setPush(t) } }, { label: 'Edit', onClick: () => setEdit(t) }, 'sep', { label: 'Delete', danger: true, onClick: async () => { if (await confirmDialog('Delete this topic?', `"${t.title}" will be removed from the work plan.`, 'Delete')) { mutate(st => { st.topics = st.topics.filter(x => x.id !== t.id) }); log('Work plan', `Deleted topic "${t.title}" from ${MONTHS[t.month]}`) } } }]} />}</div>
                 {t.notes && <div className="small muted">{t.notes}</div>}
                 {linked.map(m => <button key={m.id} className="link tiny" style={{ display: 'block', textAlign: 'left' }} onClick={() => nav(`/meetings/${m.id}`)}>On agenda: {m.title}</button>)}
               </div>) })}
@@ -98,7 +98,7 @@ const SETTING_LABEL: Record<keyof Settings, string> = {
   resParticipationPct: 'Resolution participation needed', resAuto: 'Close resolutions automatically', resPassPct: 'Resolution pass mark',
   allowDownload: 'Allow downloads and printing', watermark: 'Watermark documents', destroyNotes: 'Destroy private notes when minutes are confirmed',
   deleteOldVersions: 'Delete superseded pack versions', actionReminderDays: 'Action reminder days', meetingReminderDays: 'Meeting reminder days',
-  sessionTimeoutMins: 'Sign out after inactivity', requireMfa: 'Require two-step sign in',
+  sessionTimeoutMins: 'Sign out after inactivity', requireMfa: 'Require two-step sign-in',
 }
 /** A number setting. It is saved once, when the field is left or Enter is pressed; an empty value is put back as it was. */
 function Num({ label, hint, value, onChange, min = 0, max = 100, suffix }: { label: string; hint?: string; value: number; onChange: (v: number) => void; min?: number; max?: number; suffix?: string }) {
@@ -148,12 +148,12 @@ export function SettingsPage() {
           <div className="row"><img src="/logos/initiative-pink.png" alt="" style={{ height: 48 }} /><span className="small muted">Logo used on document covers. Changing the logo is not part of this prototype.</span></div>
         </>}
         {tab === 'voting' && <>
-          <h3>Meetings</h3>
+          <h2 className="h3">Meetings</h2>
           <Num label="Quorum: more than" hint="A meeting can proceed when more than this share of board members is present. Each meeting page shows whether the attendees make a quorum." value={st.quorumPct} max={99} onChange={v => set('quorumPct', v)} suffix="% of board members" />
           <Num label="A vote passes when support is above" hint="Abstentions are not counted." value={st.votePassPct} max={99} onChange={v => set('votePassPct', v)} suffix="% of the votes for or against" />
           <Check checked={st.voteAuto} onChange={v => set('voteAuto', v)}>Work out the result automatically when a vote closes</Check>
           <Check checked={st.nonVotesSupport} onChange={v => set('nonVotesSupport', v)}>Count voters who do not vote as supporting</Check>
-          <h3 style={{ marginTop: 10 }}>Circular resolutions</h3>
+          <h2 className="h3" style={{ marginTop: 10 }}>Circular resolutions</h2>
           <Num label="Participation needed" hint="Share of the voters chosen for a resolution (normally every board member) who must vote, including abstaining, for the result to be valid." value={st.resParticipationPct} onChange={v => set('resParticipationPct', v)} suffix="% of voters" />
           <Num label="A resolution passes when support is above" hint="Abstentions are not counted." value={st.resPassPct} max={99} onChange={v => set('resPassPct', v)} suffix="% of the votes for or against" />
           <Check checked={st.resAuto} onChange={v => set('resAuto', v)}>Work out the outcome automatically when voting closes and record the decision. When this is off, an administrator sets the outcome.</Check>
@@ -161,7 +161,7 @@ export function SettingsPage() {
           <div className="alert info small">Check these against the constitution. Some constitutions require every director to agree to a circular resolution.</div>
         </>}
         {tab === 'security' && <>
-          <Check checked={st.requireMfa} onChange={() => toast('Two-step sign in is required by the security plan and cannot be turned off')}><b>Require two-step sign in for everyone.</b> An authenticator app code is needed at every sign in.</Check>
+          <Check checked={st.requireMfa} onChange={() => toast('Two-step sign-in is required by the security plan and cannot be turned off')}><b>Require two-step sign-in for everyone.</b> An authenticator app code is needed at every sign in.</Check>
           <Num label="Sign out after inactivity" hint="Anyone who does nothing in Board Hub for this long is signed out." value={st.sessionTimeoutMins} min={5} max={240} onChange={v => set('sessionTimeoutMins', v)} suffix="minutes" />
           <Check checked={st.allowDownload} onChange={v => set('allowDownload', v)}><b>Allow downloads and printing.</b> Everyone who can open a pack or document, administrators included, can download and print it. When this is off, only spreadsheets shared for distribution can be downloaded. Every download and print is logged.</Check>
           <Check checked={st.watermark} onChange={v => set('watermark', v)}><b>Watermark documents.</b> Every page, on screen, printed or downloaded, carries the name of the person and the date and time they opened it.</Check>
@@ -176,8 +176,8 @@ export function SettingsPage() {
         </>}
         {tab === 'locations' && <>
           {s.locations.map(l => <div key={l.id} className="row"><div className="grow"><div className="bold">{l.name} {l.isDefault && <Tag tone="teal">Default</Tag>}</div><div className="small muted">{l.detail} · {l.timeZone}</div></div>
-            <Menu items={[{ label: 'Edit', onClick: () => setLoc(l) }, { label: 'Make default', disabled: l.isDefault, onClick: () => { mutate(x => x.locations.forEach(y => { y.isDefault = y.id === l.id })); log('Settings', `Made ${l.name} the default location`) } }, 'sep',
-              { label: 'Delete', danger: true, disabled: l.isDefault || s.meetings.some(m => m.locationId === l.id), hint: l.isDefault ? 'Make another location the default first' : 'Used by a meeting', onClick: () => { mutate(x => { x.locations = x.locations.filter(y => y.id !== l.id) }); log('Settings', `Deleted the location ${l.name}`) } }]} /></div>)}
+            <Menu label={l.name} items={[{ label: 'Edit', onClick: () => setLoc(l) }, { label: 'Make default', disabled: l.isDefault, onClick: () => { mutate(x => x.locations.forEach(y => { y.isDefault = y.id === l.id })); log('Settings', `Made ${l.name} the default location`) } }, 'sep',
+              { label: 'Delete', danger: true, disabled: l.isDefault || s.meetings.some(m => m.locationId === l.id), hint: l.isDefault ? 'Make another location the default first' : 'Used by a meeting', onClick: async () => { if (!(await confirmDialog('Delete this location?', `${l.name} will no longer be offered for new meetings.`, 'Delete location'))) return; mutate(x => { x.locations = x.locations.filter(y => y.id !== l.id) }); log('Settings', `Deleted the location ${l.name}`) } }]} /></div>)}
           <button className="btn ghost small" style={{ alignSelf: 'flex-start' }} onClick={() => setLoc({ id: '', name: '', detail: '', timeZone: 'Australia/Sydney' })}><Plus size={14} />Add location</button>
         </>}
       </div>

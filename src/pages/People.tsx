@@ -34,7 +34,10 @@ function PersonForm({ person, onClose }: { person: Person; onClose: () => void }
   // someone must always be able to manage people and settings
   const lastAdmin = !isNew && ADMIN_LEVELS.includes(person.access) && !ADMIN_LEVELS.includes(p.access) &&
     !people.some(x => x.id !== person.id && !x.removed && ADMIN_LEVELS.includes(x.access))
-  const ok = p.firstName.trim() && p.lastName.trim() && /.+@.+\..+/.test(email) && !dupe && !lastAdmin
+  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+  // why Save is not available yet, shown beside the button
+  const blocked = !p.firstName.trim() ? 'Add a first name.' : !p.lastName.trim() ? 'Add a last name.' : !email ? 'Add an email address.' : !emailOk ? 'Enter a whole email address, such as name@example.org.au.' : dupe ? 'Someone already uses this email address.' : lastAdmin ? 'Someone else needs administrator access first.' : ''
+  const ok = !blocked
   const setAccess = (a: AccessLevel) => setP({ ...p, access: a, boardMember: a === 'guest' || a === 'senior_executive' || a === 'administrator' ? false : a === 'chair' || a === 'director' ? true : p.boardMember })
   const save = async () => {
     const rec: Person = { ...p, firstName: p.firstName.trim(), lastName: p.lastName.trim(), email: p.email.trim(), position: p.position.trim(), id: p.id || uid(), invited: isNew && invite ? 'invited' : p.invited }
@@ -48,7 +51,7 @@ function PersonForm({ person, onClose }: { person: Person; onClose: () => void }
     if (losesVote) withdrawVotingRights(rec.id)
     if (isNew) {
       log('People', `Added ${fullName(rec)} as ${ACCESS_LABEL[rec.access]}${rec.boardMember ? ', board member' : ''}`, rec.id)
-      if (invite) { sendEmail('Invitation', [rec.id], 'You have been invited to Board Hub. Set a password and turn on two-step sign in to get started.'); log('People', `Sent an invitation to ${fullName(rec)}`, rec.id) }
+      if (invite) { sendEmail('Invitation', [rec.id], 'You have been invited to Board Hub. Set a password and turn on two-step sign-in to get started.'); log('People', `Sent an invitation to ${fullName(rec)}`, rec.id) }
     } else {
       const changes: string[] = []
       if (fullName(person) !== fullName(rec)) changes.push(`name from ${fullName(person)} to ${fullName(rec)}`)
@@ -65,11 +68,11 @@ function PersonForm({ person, onClose }: { person: Person; onClose: () => void }
   const input = (k: keyof typeof LIMIT, type = 'text', extra: React.InputHTMLAttributes<HTMLInputElement> = {}) =>
     <input type={type} maxLength={LIMIT[k]} value={p[k]} onChange={e => set(k, e.target.value)} {...extra} />
   return (
-    <Modal title={person.id ? 'Edit person' : 'Add a person'} onClose={onClose} wide footer={<><button className="btn ghost small" onClick={onClose}>Cancel</button><button className="btn small" disabled={!ok} onClick={save}>Save</button></>}>
+    <Modal title={person.id ? 'Edit person' : 'Add person'} onClose={onClose} wide footer={<>{blocked && <span className="small muted" role="status" style={{ marginRight: 'auto', alignSelf: 'center' }}>{blocked}</span>}<button className="btn ghost small" onClick={onClose}>Cancel</button><button className="btn small" disabled={!ok} onClick={save}>Save</button></>}>
       <div className="grid2">
         <Field label="First name" hint={`${p.firstName.length} of ${LIMIT.firstName} characters`}>{input('firstName', 'text', { autoFocus: true })}</Field>
         <Field label="Last name" hint={`${p.lastName.length} of ${LIMIT.lastName} characters`}>{input('lastName')}</Field>
-        <Field label="Email" hint={dupe ? 'Someone already uses this email address. Each person needs their own, because it is their sign in.' : 'Directors may use a personal address. It is their sign in.'}>{input('email', 'email', { 'aria-invalid': dupe })}</Field>
+        <Field label="Email" hint={dupe ? 'Someone already uses this email address. Each person needs their own, because they use it to sign in.' : email && !emailOk ? 'This is not a whole email address yet.' : 'Directors may use a personal address. They use it to sign in.'}>{input('email', 'email', { 'aria-invalid': dupe || (!!email && !emailOk) })}</Field>
         <Field label="Position" hint={`${p.position.length} of ${LIMIT.position} characters`}>{input('position', 'text', { placeholder: 'For example, Treasurer' })}</Field>
       </div>
       <Field label="Access level" hint={ownerLocked ? 'The account owner always keeps administrator access. Transfer account ownership first to change it.' : ACCESS_HELP[p.access]}>
@@ -128,11 +131,11 @@ export function People() {
         <td><Tag tone={p.access === 'chair' ? 'ink' : p.access === 'guest' ? 'outline' : 'blue'}>{ACCESS_LABEL[p.access]}</Tag></td>
         <td>{p.removed ? <Tag tone="outline">Removed</Tag> : p.invited === 'active' ? <Tag tone="teal">Active</Tag> : p.invited === 'invited' ? <Tag tone="yellow">Invited</Tag> : <Tag tone="outline">Not invited</Tag>}</td>
         {admin && <td>{p.mfa ? <span className="row small" style={{ gap: 4 }}><ShieldCheck size={15} />On</span> : <span className="row small" style={{ gap: 4, color: '#a31a3e' }}><ShieldAlert size={15} />Not set up</span>}</td>}
-        <td className="small">{p.boardMember && p.tenureEnd ? <>{fmtDate(p.tenureEnd)}{left <= 6 && !p.removed && <> <Tag tone="yellow">{left <= 0 ? 'Ended' : `${left} months`}</Tag></>}</> : ''}</td>
-        {admin && <td><Menu items={p.removed ? [{ label: 'Restore access', onClick: () => restore(p) }, { label: 'View changes', onClick: () => { setAbout(p.id); setActor(''); setTab('changes') } }] : [
+        <td className="small">{p.boardMember && p.tenureEnd ? <>{fmtDate(p.tenureEnd)}{left <= 6 && !p.removed && <> <Tag tone="yellow">{left <= 0 ? 'Ended' : `${left} ${left === 1 ? 'month' : 'months'}`}</Tag></>}</> : ''}</td>
+        {admin && <td><Menu label={fullName(p)} items={p.removed ? [{ label: 'Restore access', onClick: () => restore(p) }, { label: 'View changes', onClick: () => { setAbout(p.id); setActor(''); setTab('changes') } }] : [
           { label: 'Edit', onClick: () => setEdit(p) },
           { label: p.invited === 'active' ? 'Send password reset' : p.invited === 'invited' ? 'Resend invitation' : 'Send invitation', onClick: () => invite(p) },
-          { label: 'Reset two-step sign in', disabled: !p.mfa, onClick: () => { mutate(st => { st.people.find(y => y.id === p.id)!.mfa = false }); log('Security', `Reset two-step sign in for ${fullName(p)}`, p.id); toast('They will set it up again at next sign in') } },
+          { label: 'Reset two-step sign-in', disabled: !p.mfa, onClick: () => { mutate(st => { st.people.find(y => y.id === p.id)!.mfa = false }); log('Security', `Reset two-step sign-in for ${fullName(p)}`, p.id); toast('They will set it up again at next sign in') } },
           { label: 'Sign out everywhere', disabled: p.invited !== 'active', onClick: () => { log('Security', `Signed out all sessions for ${fullName(p)}`, p.id); toast('All sessions ended') } },
           { label: 'View changes', onClick: () => { setAbout(p.id); setActor(''); setTab('changes') } },
           ...(me.accountOwner && p.id !== me.id ? [{ label: 'Make account owner', disabled: !ADMIN_LEVELS.includes(p.access) || p.invited !== 'active', hint: 'Only an active Chair, Company Secretary or Administrator can own the account', onClick: () => transfer(p) }] : []),
@@ -141,8 +144,12 @@ export function People() {
   }
   const table = (title: string, list: Person[]) => (
     <div className="card flush pop" style={{ marginBottom: 22 }}>
-      <div className="card-h"><h3>{title}</h3><span className="small muted">{list.length}</span></div>
-      <table className="tbl"><thead><tr><th>Name</th>{admin && <th>Email</th>}<th>Access</th><th>Status</th>{admin && <th>Two-step sign in</th>}<th>Term ends</th>{admin && <th />}</tr></thead><tbody>{list.map(row)}</tbody></table>
+      <div className="card-h"><h2 className="h3">{title}</h2><span className="small muted">{list.length}</span></div>
+      <table className={`tbl people-tbl ${admin ? '' : 'basic'}`}>
+        {admin
+          ? <colgroup><col style={{ width: '26%' }} /><col style={{ width: '22%' }} /><col style={{ width: '13%' }} /><col style={{ width: '11%' }} /><col style={{ width: '12%' }} /><col style={{ width: '16%' }} /><col style={{ width: 56 }} /></colgroup>
+          : <colgroup><col style={{ width: '40%' }} /><col style={{ width: '20%' }} /><col style={{ width: '18%' }} /><col style={{ width: '22%' }} /></colgroup>}
+        <thead><tr><th>Name</th>{admin && <th>Email</th>}<th>Access</th><th>Status</th>{admin && <th>Two-step sign-in</th>}<th>Term ends</th>{admin && <th><span className="sr-only">Options</span></th>}</tr></thead><tbody>{list.map(row)}</tbody></table>
     </div>)
   const allChanges = s.audit.filter(a => a.area === 'People' || a.area === 'Security')
   const changes = allChanges.filter(a => (!actor || a.actor === actor) && (!about || a.person === about)).sort((a, b) => b.at.localeCompare(a.at))
@@ -169,7 +176,7 @@ export function People() {
       {tab === 'review' && <>
         <div className="alert info" style={{ marginBottom: 16 }}>Each quarter, confirm that everyone listed should still have access at the level shown. Remove anyone who has left. Your progress is kept until you record the review.</div>
         <div className="card flush pop">
-          <table className="tbl"><thead><tr><th>Name</th><th>Access</th><th>Last sign in</th><th>Two-step sign in</th><th /></tr></thead><tbody>
+          <table className="tbl"><thead><tr><th>Name</th><th>Access</th><th>Last sign in</th><th>Two-step sign-in</th><th /></tr></thead><tbody>
             {live.map(p => <tr key={p.id}><td className="bold wrap-any">{fullName(p)}</td><td>{ACCESS_LABEL[p.access]}{p.boardMember ? ', board member' : ''}</td><td className="small">{p.lastSignIn ? fmtDateTime(p.lastSignIn) : 'Never'}</td><td className="small">{p.mfa ? 'On' : 'Not set up'}</td>
               <td><div className="row" style={{ justifyContent: 'flex-end' }}>{reviewed.includes(p.id) ? <><Tag tone="teal">Confirmed</Tag><button className="btn ghost small flat" onClick={() => mutate(st => { st.accessReview = st.accessReview.filter(x => x !== p.id) })}>Undo</button></> : <><button className="btn ghost small flat" onClick={() => mutate(st => { st.accessReview.push(p.id) })}>Keep</button><button className="btn ghost small flat" disabled={p.id === me.id || p.accountOwner} onClick={() => remove(p)}>Remove</button></>}</div></td></tr>)}
           </tbody></table>
@@ -200,29 +207,29 @@ export function Profile() {
     <Page title="My profile" accent="and security" sub="Your details and how you sign in. Your access level and email address are managed by an administrator.">
       <div className="grid2" style={{ alignItems: 'start' }}>
         <div className="card stack">
-          <h3>My details</h3>
+          <h2 className="h3">My details</h2>
           <div className="grid2">
             <Field label="First name"><input type="text" maxLength={LIMIT.firstName} value={name.firstName} onChange={e => setName({ ...name, firstName: e.target.value })} /></Field>
             <Field label="Last name"><input type="text" maxLength={LIMIT.lastName} value={name.lastName} onChange={e => setName({ ...name, lastName: e.target.value })} /></Field>
           </div>
-          <div className="wrap-any"><span className="label">Email (your sign in)</span><div>{me.email}</div></div>
+          <div className="wrap-any"><span className="label">Email (you use it to sign in)</span><div>{me.email}</div></div>
           <div><span className="label">Access</span><div>{ACCESS_LABEL[me.access]}{me.boardMember ? ', board member' : ''}</div></div>
           {me.position && <div className="wrap-any"><span className="label">Position</span><div>{me.position}</div></div>}
           <div><button className="btn small" disabled={!dirty || !name.firstName.trim() || !name.lastName.trim()} onClick={saveName}>Save details</button></div>
         </div>
         <div className="stack">
           <div className="card stack">
-            <h3>Password</h3>
+            <h2 className="h3">Password</h2>
             <Field label="Current password"><input type="password" autoComplete="current-password" value={pw.now} onChange={e => setPw({ ...pw, now: e.target.value })} /></Field>
             <Field label="New password" hint="At least 12 characters."><input type="password" autoComplete="new-password" value={pw.next} onChange={e => setPw({ ...pw, next: e.target.value })} /></Field>
             <Field label="Repeat new password" hint={pw.again && pw.again !== pw.next ? 'The passwords do not match.' : undefined}><input type="password" autoComplete="new-password" value={pw.again} onChange={e => setPw({ ...pw, again: e.target.value })} /></Field>
             <div><button className="btn small" disabled={!pwOk} onClick={() => { log('Security', `Changed own password`, me.id); setPw({ now: '', next: '', again: '' }); toast('Password changed. Other sessions have been signed out.') }}>Change password</button></div>
           </div>
           <div className="card stack">
-            <h3>Two-step sign in</h3>
+            <h2 className="h3">Two-step sign-in</h2>
             {me.mfa ? <p className="row" style={{ gap: 6 }}><ShieldCheck size={16} />On. You enter a code from your authenticator app each time you sign in.</p>
-              : <p className="row" style={{ gap: 6, color: '#a31a3e' }}><ShieldAlert size={16} />Not set up. Every account must use two-step sign in.</p>}
-            <div><button className="btn ghost small" onClick={() => { mutate(st => { st.people.find(y => y.id === me.id)!.mfa = true }); log('Security', me.mfa ? 'Replaced own authenticator app' : 'Set up two-step sign in', me.id); toast(me.mfa ? 'New authenticator app linked' : 'Two-step sign in is on') }}>{me.mfa ? 'Use a new authenticator app' : 'Set up two-step sign in'}</button></div>
+              : <p className="row" style={{ gap: 6, color: '#a31a3e' }}><ShieldAlert size={16} />Not set up. Every account must use two-step sign-in.</p>}
+            <div><button className="btn ghost small" onClick={() => { mutate(st => { st.people.find(y => y.id === me.id)!.mfa = true }); log('Security', me.mfa ? 'Replaced own authenticator app' : 'Set up two-step sign-in', me.id); toast(me.mfa ? 'New authenticator app linked' : 'Two-step sign-in is on') }}>{me.mfa ? 'Use a new authenticator app' : 'Set up two-step sign-in'}</button></div>
             <p className="tiny muted">Prototype: no codes are checked.</p>
           </div>
         </div>
@@ -263,7 +270,7 @@ export function Interests() {
       <div className="card flush pop">
         <table className="tbl"><thead><tr><th>Person</th><th>Organisation</th><th>Nature of interest</th><th>Notified</th>{tab === 'past' && <th>Ended</th>}<th /></tr></thead><tbody>
           {list.map((i, n) => <tr key={i.id} style={n > 0 && who(list[n - 1]) === who(i) ? undefined : { borderTop: n ? '2px solid var(--line)' : undefined }}><td className="bold">{n > 0 && who(list[n - 1]) === who(i) ? '' : who(i)}</td><td>{i.organisation}</td><td className="small">{i.nature}</td><td className="small">{fmtDate(i.notified)}</td>{tab === 'past' && <td className="small">{fmtDate(i.closed)}</td>}
-            <td>{mayEdit(i) && <Menu items={[{ label: 'Edit', onClick: () => setEdit(i) },
+            <td>{mayEdit(i) && <Menu label={`the interest in ${i.organisation}`} items={[{ label: 'Edit', onClick: () => setEdit(i) },
               i.closed ? { label: 'Reopen', onClick: () => { mutate(st => { delete st.interests.find(x => x.id === i.id)!.closed }); log('Interests', `Reopened interest in ${i.organisation} for ${who(i)}`, i.personId) } }
                 : { label: 'Mark as ended', onClick: () => { mutate(st => { st.interests.find(x => x.id === i.id)!.closed = todayISO() }); log('Interests', `Ended interest in ${i.organisation} for ${who(i)}`, i.personId) } },
               ...(admin ? ['sep' as const, { label: 'Delete', danger: true, onClick: async () => { if (await confirmDialog('Delete this interest?', 'Use "Mark as ended" to keep the history. Deleting removes it from the register completely.', 'Delete')) { mutate(st => { st.interests = st.interests.filter(x => x.id !== i.id) }); log('Interests', `Deleted interest in ${i.organisation} for ${who(i)} (notified ${fmtDate(i.notified)}${i.closed ? `, ended ${fmtDate(i.closed)}` : ''})`, i.personId) } } }] : [])]} />}</td></tr>)}
@@ -322,7 +329,7 @@ export function Committees() {
       <div className="grid2">
         {s.committees.map(c => { const next = s.meetings.filter(m => m.committeeId === c.id && m.date >= todayISO()).sort((a, b) => a.date.localeCompare(b.date))[0]; return (
           <div key={c.id} className="card pop stack">
-            <div className="row"><h3 className="grow">{c.name}</h3>{admin && <Menu items={[{ label: 'Edit', onClick: () => setEdit(c) }, 'sep', { label: 'Delete', danger: true, disabled: s.meetings.some(m => m.committeeId === c.id), hint: 'Committees with meetings cannot be deleted', onClick: () => del(c) }]} />}</div>
+            <div className="row"><h2 className="h3 grow">{c.name}</h2>{admin && <Menu label={c.name} items={[{ label: 'Edit', onClick: () => setEdit(c) }, 'sep', { label: 'Delete', danger: true, disabled: s.meetings.some(m => m.committeeId === c.id), hint: 'Committees with meetings cannot be deleted', onClick: () => del(c) }]} />}</div>
             <p className="small muted">{c.purpose}</p>
             <div className="stack tight">{c.members.map(id => <div key={id} className="row"><Avatar id={id} size="sm" /><span className="grow">{personName(id)}</span>{c.chair === id && <Tag tone="hot">Chair</Tag>}</div>)}</div>
             <div className="small">{next ? <>Next meeting: <b>{fmtDate(next.date)}</b></> : <span className="muted">No meeting scheduled</span>}</div>

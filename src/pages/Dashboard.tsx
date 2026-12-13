@@ -22,7 +22,7 @@ export function MeetingRow({ m }: { m: Meeting }) {
         {stageIdx(m.stage) >= 1 && <button className="btn ghost small flat" onClick={stop(() => nav(`/meetings/${m.id}/view/agenda`))}>Agenda</button>}
         {m.pack && <button className="btn ghost small flat" onClick={stop(() => nav(`/meetings/${m.id}/pack`))}>Board pack</button>}
         {stageIdx(m.stage) >= 3 && <button className="btn ghost small flat" onClick={stop(() => nav(`/meetings/${m.id}/view/minutes`))}>Minutes</button>}
-        <Menu items={[
+        <Menu label={m.title} items={[
           { label: 'Open meeting', onClick: () => nav(`/meetings/${m.id}`) },
           { label: 'Preview agenda', onClick: () => nav(`/meetings/${m.id}/view/agenda`), disabled: stageIdx(m.stage) < 1, hint: 'Available once the agenda is built' },
           { label: 'Open board pack', onClick: () => nav(`/meetings/${m.id}/pack`), disabled: !m.pack, hint: 'Available once the agenda is published' },
@@ -50,7 +50,7 @@ export default function Dashboard() {
   const ending = can(me, 'admin') ? s.people.filter(p => p.tenureEnd && p.boardMember && !p.removed && Math.abs(daysUntil(p.tenureEnd)) <= 42) : []
 
   return (
-    <Page title="Welcome back," accent={`${me.firstName}.`} sub="Your meetings, actions and anything waiting on you.">
+    <Page tabTitle="Dashboard" title="Welcome back," accent={`${me.firstName}.`} sub="Your meetings, actions and anything waiting on you.">
       {ending.map(p => (
         <div key={p.id} className="alert warn" style={{ marginBottom: 16 }}>
           <span><b>{p.firstName} {p.lastName}'s term {daysUntil(p.tenureEnd!) < 0 ? 'ended' : 'ends'} on {fmtDate(p.tenureEnd)}.</b> Review their tenure in <button className="link" onClick={() => nav('/people')}>People</button>.</span>
