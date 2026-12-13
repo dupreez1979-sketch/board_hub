@@ -283,7 +283,7 @@ function ItemFields({ m, item, upI, num }: { m: Meeting; item: AgendaItem; upI: 
             {p.doc && <button className="iconbtn" aria-label={`Remove ${p.doc.name}`} onClick={() => upI(it => { it.docs = it.docs.filter(x => x.id !== p.doc!.id) }, `Removed paper "${p.doc!.name}" from ${name}`)}><Trash2 size={14} /></button>}</div>
         ))}
         <input ref={fileRef} type="file" multiple hidden onChange={e => { addFiles([...(e.target.files ?? [])].map(f => f.name)); e.target.value = '' }} />
-        <div className="drop" onClick={() => fileRef.current?.click()} onDragOver={e => e.preventDefault()}
+        <div className="drop" {...rowLink(() => fileRef.current?.click(), 'button')} onDragOver={e => e.preventDefault()}
           onDrop={e => { e.preventDefault(); e.stopPropagation(); addFiles([...e.dataTransfer.files].map(f => f.name)) }}>
           Drop files here or click to choose. Each paper is labelled with the item number and a letter. Spreadsheets are linked from the agenda and lettered after the papers in the pack.</div>
         <button className="link small" style={{ alignSelf: 'flex-start' }} onClick={() => setGov(true)}>Link a governance document</button>
