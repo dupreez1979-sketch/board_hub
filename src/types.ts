@@ -38,6 +38,8 @@ export interface Doc {
   size: string
   pages: number
   source: 'upload' | 'governance' | 'generated'
+  /** The document in Documents that a governance document was linked from. */
+  fileId?: string
   by: string
   at: string
 }
@@ -61,6 +63,8 @@ export interface Minute {
   status?: ActionStatus
   completedAt?: string
   updates?: ActionUpdate[]
+  /** Automatic reminders already sent, as "due date:days before", so each goes once. */
+  reminded?: string[]
 }
 
 export interface Ballot { person: string; choice: Choice; comment?: string; enteredBy?: string; at: string }
@@ -86,7 +90,7 @@ export interface AgendaItem {
   minutes: Minute[]
   tip?: string
   confirmIds?: string[]
-  confirmResults?: Record<string, { result: 'confirmed' | 'confirmed_changes' | 'postponed'; note?: string; signers?: string[] }>
+  confirmResults?: Record<string, { result: 'confirmed' | 'confirmed_changes' | 'postponed'; note?: string; signers?: string[]; fileId?: string }>
   actionFilter?: { overdue: boolean; completedSince: string; dueBefore: string }
   vote?: VoteData
 }
@@ -104,7 +108,22 @@ export interface PackPage {
   refId?: string
 }
 
-export interface Pack { version: number; generatedAt: string; pages: PackPage[]; stale?: boolean }
+/** An action as it stood when a board pack was built. */
+export interface PackAction { id: string; title: string; body: string; from: string; owners: string[]; dueDate?: string; completedAt?: string; status?: Minute['status'] }
+/**
+ * The content of a board pack, frozen when the pack is built: the agenda as it was, the minutes it carries,
+ * the register of interests and the action lists. Later edits change the next version, never this one.
+ */
+export interface PackSnapshot {
+  meeting: Omit<Meeting, 'pack' | 'packHistory' | 'agendaLog'>
+  refs: Record<string, Omit<Meeting, 'pack' | 'packHistory' | 'agendaLog'>>
+  interests: Interest[]
+  actions: Record<string, PackAction[]>
+}
+/** A spreadsheet is not merged into the pack. The pack lists it with a download link. */
+export interface PackLink { label: string; title: string; itemId: string; docId: string }
+/** staleAt is the time of the last agenda change since the pack was built; the pack rebuilds itself 30 minutes after it. */
+export interface Pack { version: number; generatedAt: string; pages: PackPage[]; stale?: boolean; staleAt?: string; snap?: PackSnapshot; links?: PackLink[]; supersededAt?: string }
 
 export interface Meeting {
   id: string
@@ -125,13 +144,18 @@ export interface Meeting {
   sections: Section[]
   closeItem: { nextMeetingId: string; includeActions: boolean; note: string }
   pack?: Pack
-  agendaLog: { at: string; by: string; text: string }[]
+  /** Earlier versions of the board pack, newest first. Empty when superseded versions are deleted. */
+  packHistory?: Pack[]
+  /** key groups repeated edits to the same field, such as typing a title, into one entry. */
+  agendaLog: { at: string; by: string; text: string; key?: string }[]
   confirmAtId?: string
   confirmedOn?: string
   confirmedInId?: string
   correction?: string
   viewedBy: string[]
   createdBy: string
+  /** Automatic attendee reminders already sent, as "meeting date:days before", so each goes once. */
+  remindersSent?: string[]
 }
 
 export interface Interest {
@@ -181,6 +205,12 @@ export interface Resolution {
   ballots: Ballot[]
   comments: Comment[]
   decisionDate?: string
+  /** When voting actually closed, which can be before the scheduled close time. */
+  closedAt?: string
+  /** Why the outcome was reached, written when it is worked out automatically. */
+  reason?: string
+  /** The thresholds that applied when voting closed. */
+  rule?: { participation: number; pass: number }
 }
 
 export interface EmailLog {
@@ -196,7 +226,8 @@ export interface EmailLog {
 
 export interface AuditEntry { id: string; at: string; actor: string; area: string; text: string; person?: string }
 
-export interface Topic { id: string; month: number; title: string; notes: string; meetingId?: string }
+/** meetingIds lists every meeting the topic was added to. meetingId is the older single link, still read for saved data. */
+export interface Topic { id: string; month: number; title: string; notes: string; meetingId?: string; meetingIds?: string[] }
 export interface Committee { id: string; name: string; purpose: string; members: string[]; chair?: string }
 
 export interface Annotation { id: string; tool: 'pen' | 'highlight' | 'comment'; colour: string; path?: string; x?: number; y?: number; text?: string }

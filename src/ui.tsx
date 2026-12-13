@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { cloneElement, isValidElement, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactElement, type ReactNode } from 'react'
 import { Bold, Italic, List, ListOrdered, MoreHorizontal, Underline, X } from 'lucide-react'
 import { useStore } from './store'
 import { dayNum, fullName, initials, monthShort } from './lib'
@@ -21,7 +21,18 @@ export function DateBlock({ date }: { date: string }) {
   return <div className="dateblock"><div className="m">{monthShort(date)}</div><div className="d">{dayNum(date)}</div></div>
 }
 
-export function Page({ title, accent, sub, actions, children }: { title: string; accent?: string; sub?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+// Sets the browser tab title, so tabs, history and screen readers can tell pages apart.
+export function usePageTitle(title?: string) {
+  useEffect(() => {
+    if (!title) return
+    const prev = document.title
+    document.title = `${title} | Board Hub`
+    return () => { document.title = prev }
+  }, [title])
+}
+
+export function Page({ title, accent, sub, actions, children, tabTitle }: { title: string; accent?: string; sub?: ReactNode; actions?: ReactNode; children: ReactNode; tabTitle?: string }) {
+  usePageTitle(tabTitle ?? (accent ? `${title} ${accent}` : title))
   return (
     <>
       <div className="page-head">
@@ -36,16 +47,62 @@ export function Page({ title, accent, sub, actions, children }: { title: string;
   )
 }
 
+// Props that let a clickable row or card be reached with Tab and opened with Enter or Space.
+export function rowLink(onOpen: () => void, role: 'link' | 'button' = 'link') {
+  return {
+    role,
+    tabIndex: 0,
+    onClick: onOpen,
+    onKeyDown: (e: ReactKeyboardEvent<HTMLElement>) => {
+      if (e.target !== e.currentTarget) return
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen() }
+    },
+  }
+}
+
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]), [contenteditable="true"]'
+const focusables = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(el => el.offsetParent !== null || el === document.activeElement)
+// open dialogs, newest last: only the top one answers Escape and keeps focus
+const modalStack: string[] = []
+export const anyModalOpen = () => modalStack.length > 0
+
 export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
+  const id = useId()
+  const ref = useRef<HTMLDivElement>(null)
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
   useEffect(() => {
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const opener = document.activeElement as HTMLElement | null
+    modalStack.push(id)
+    // move focus into the dialog unless a field in it already took focus
+    const box = ref.current
+    if (box && !box.contains(document.activeElement)) (focusables(box).find(el => !el.matches('.modal-h .iconbtn')) ?? box).focus()
+    const h = (e: KeyboardEvent) => {
+      if (modalStack[modalStack.length - 1] !== id || !ref.current) return
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeRef.current(); return }
+      if (e.key === 'Tab') {
+        const els = focusables(ref.current)
+        if (!els.length) { e.preventDefault(); ref.current.focus(); return }
+        const first = els[0], last = els[els.length - 1], cur = document.activeElement as HTMLElement | null
+        if (!ref.current.contains(cur)) { e.preventDefault(); first.focus() }
+        else if (e.shiftKey && (cur === first || cur === ref.current)) { e.preventDefault(); last.focus() }
+        else if (!e.shiftKey && cur === last) { e.preventDefault(); first.focus() }
+      }
+    }
     window.addEventListener('keydown', h)
-    return () => window.removeEventListener('keydown', h)
-  }, [onClose])
+    return () => {
+      window.removeEventListener('keydown', h)
+      const i = modalStack.indexOf(id)
+      if (i >= 0) modalStack.splice(i, 1)
+      // give focus back to the control that opened the dialog
+      if (opener && opener.isConnected && opener !== document.body) window.setTimeout(() => { if (opener.isConnected) opener.focus() }, 0)
+    }
+  }, [id])
+  // a click on the backdrop does not close the dialog, so a half-filled form is never lost by accident
   return (
-    <div className="modal-back" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
-        <div className="modal-h"><h2>{title}</h2><button className="iconbtn" onClick={onClose} aria-label="Close"><X size={18} /></button></div>
+    <div className="modal-back">
+      <div ref={ref} tabIndex={-1} className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={`${id}-t`}>
+        <div className="modal-h"><h2 id={`${id}-t`}>{title}</h2><button className="iconbtn" onClick={onClose} aria-label="Close"><X size={18} /></button></div>
         <div className="modal-b">{children}</div>
         {footer && <div className="modal-f">{footer}</div>}
       </div>
@@ -54,25 +111,72 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
 }
 
 export type MenuItem = { label: string; onClick?: () => void; disabled?: boolean; danger?: boolean; hint?: string } | 'sep' | { heading: string }
-export function Menu({ trigger, items, left }: { trigger?: ReactNode; items: MenuItem[]; left?: boolean }) {
+export function Menu({ trigger, items, left, label }: { trigger?: ReactNode; items: MenuItem[]; left?: boolean; label?: string }) {
   const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState<React.CSSProperties>({})
   const ref = useRef<HTMLDivElement>(null)
+  const trig = useRef<HTMLElement | null>(null)
+  const pop = useRef<HTMLDivElement>(null)
+  const id = useId()
+  const items$ = () => [...(pop.current?.querySelectorAll<HTMLButtonElement>('.menu-item:not(:disabled)') ?? [])]
+  const close = (refocus = true) => { setOpen(false); if (refocus) trig.current?.focus() }
   useEffect(() => {
     if (!open) return
     const h = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+    // the list is placed against the window, so it closes rather than drifting when the page scrolls
+    const s = (e: Event) => { if (!pop.current?.contains(e.target as Node)) setOpen(false) }
+    const r = () => setOpen(false)
     document.addEventListener('mousedown', h)
-    return () => document.removeEventListener('mousedown', h)
+    window.addEventListener('scroll', s, true)
+    window.addEventListener('resize', r)
+    return () => { document.removeEventListener('mousedown', h); window.removeEventListener('scroll', s, true); window.removeEventListener('resize', r) }
   }, [open])
+  // position the list against the window so table cells and cards with hidden overflow cannot clip it
+  useLayoutEffect(() => {
+    if (!open || !trig.current) return
+    const t = trig.current.getBoundingClientRect()
+    const h = pop.current?.offsetHeight ?? 0
+    const w = pop.current?.offsetWidth ?? 210
+    const below = t.bottom + 6 + h <= window.innerHeight - 8 || t.top - 6 - h < 8
+    const top = below ? t.bottom + 6 : t.top - 6 - h
+    const leftPx = left ? Math.min(t.left, window.innerWidth - w - 8) : Math.max(8, t.right - w)
+    setPos({ position: 'fixed', top, left: Math.max(8, leftPx), right: 'auto' })
+  }, [open, left])
+  const onTriggerKey = (e: ReactKeyboardEvent) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault(); setOpen(true)
+      window.setTimeout(() => { const els = items$(); (e.key === 'ArrowDown' ? els[0] : els[els.length - 1])?.focus() }, 0)
+    } else if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); close() }
+  }
+  const onPopKey = (e: ReactKeyboardEvent) => {
+    const els = items$()
+    const i = els.indexOf(document.activeElement as HTMLButtonElement)
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close() }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); els[(i + 1) % els.length]?.focus() }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); els[(i - 1 + els.length) % els.length]?.focus() }
+    else if (e.key === 'Home') { e.preventDefault(); els[0]?.focus() }
+    else if (e.key === 'End') { e.preventDefault(); els[els.length - 1]?.focus() }
+    else if (e.key === 'Tab') setOpen(false)
+  }
+  const base = isValidElement(trigger) ? trigger as ReactElement<Record<string, unknown>> : <button className="iconbtn" aria-label={label ? `More options for ${label}` : 'More options'}><MoreHorizontal size={18} /></button>
+  const own = base.props.onClick as ((e: React.MouseEvent) => void) | undefined
+  const triggerEl = cloneElement(base, {
+    ref: (el: HTMLElement | null) => { trig.current = el },
+    'aria-haspopup': 'menu', 'aria-expanded': open, 'aria-controls': open ? id : undefined,
+    onClick: (e: React.MouseEvent) => { own?.(e); setOpen(o => !o) },
+    onKeyDown: onTriggerKey,
+  })
   return (
-    <div className="menu" ref={ref} onClick={e => e.stopPropagation()}>
-      <span onClick={() => setOpen(o => !o)}>{trigger ?? <button className="iconbtn" aria-label="More options"><MoreHorizontal size={18} /></button>}</span>
+    <div className="menu" ref={ref} onClick={e => e.stopPropagation()}
+      onBlur={e => { if (open && !ref.current?.contains(e.relatedTarget as Node) && e.relatedTarget) setOpen(false) }}>
+      {triggerEl}
       {open && (
-        <div className={`menu-pop ${left ? 'left' : ''}`} role="menu">
+        <div ref={pop} id={id} className={`menu-pop ${left ? 'left' : ''}`} role="menu" aria-label={label} style={pos} onKeyDown={onPopKey}>
           {items.map((it, i) =>
-            it === 'sep' ? <div key={i} className="menu-sep" /> :
-            'heading' in it ? <div key={i} className="menu-label">{it.heading}</div> :
-            <button key={i} role="menuitem" className={`menu-item ${it.danger ? 'danger' : ''}`} disabled={it.disabled} title={it.disabled ? it.hint : undefined}
-              onClick={() => { setOpen(false); it.onClick?.() }}>
+            it === 'sep' ? <div key={i} className="menu-sep" role="separator" /> :
+            'heading' in it ? <div key={i} className="menu-label" role="presentation">{it.heading}</div> :
+            <button key={i} role="menuitem" tabIndex={-1} className={`menu-item ${it.danger ? 'danger' : ''}`} disabled={it.disabled} title={it.disabled ? it.hint : undefined}
+              onClick={() => { close(); it.onClick?.() }}>
               <span>{it.label}{it.disabled && it.hint && <span className="hint">{it.hint}</span>}</span>
             </button>)}
         </div>
@@ -82,10 +186,20 @@ export function Menu({ trigger, items, left }: { trigger?: ReactNode; items: Men
 }
 
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: string; count?: number }[]; value: T; onChange: (v: T) => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  // arrow keys move between tabs, and only the selected tab is a Tab stop
+  const onKey = (e: ReactKeyboardEvent) => {
+    const i = tabs.findIndex(t => t.id === value)
+    const next = e.key === 'ArrowRight' ? (i + 1) % tabs.length : e.key === 'ArrowLeft' ? (i - 1 + tabs.length) % tabs.length : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : -1
+    if (next < 0) return
+    e.preventDefault()
+    onChange(tabs[next].id)
+    window.setTimeout(() => ref.current?.querySelectorAll<HTMLButtonElement>('[role=tab]')[next]?.focus(), 0)
+  }
   return (
-    <div className="tabs" role="tablist">
+    <div className="tabs" role="tablist" ref={ref} onKeyDown={onKey}>
       {tabs.map(t => (
-        <button key={t.id} role="tab" aria-selected={value === t.id} className={`tab ${value === t.id ? 'on' : ''}`} onClick={() => onChange(t.id)}>
+        <button key={t.id} role="tab" aria-selected={value === t.id} tabIndex={value === t.id ? 0 : -1} className={`tab ${value === t.id ? 'on' : ''}`} onClick={() => onChange(t.id)}>
           {t.label}{t.count !== undefined && <span className="n">{t.count}</span>}
         </button>
       ))}
@@ -93,8 +207,19 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: 
   )
 }
 
+const FIELD_TAGS = ['input', 'select', 'textarea']
+// The label is tied to its control: a plain input, select or textarea (or a picker that passes the id on) gets an id,
+// and anything else is grouped under the label, so every field has an accessible name.
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return <div className="field"><label>{label}</label>{children}{hint && <span className="hint">{hint}</span>}</div>
+  const auto = useId()
+  const hintId = `${auto}-h`
+  if (isValidElement(children) && (FIELD_TAGS.includes(children.type as string) || (children.type as { passesId?: boolean }).passesId)) {
+    const el = children as ReactElement<{ id?: string; 'aria-describedby'?: string }>
+    const id = el.props.id ?? auto
+    const described = [el.props['aria-describedby'], hint ? hintId : undefined].filter(Boolean).join(' ') || undefined
+    return <div className="field"><label htmlFor={id}>{label}</label>{cloneElement(el, { id, 'aria-describedby': described })}{hint && <span className="hint" id={hintId}>{hint}</span>}</div>
+  }
+  return <div className="field" role="group" aria-labelledby={`${auto}-l`}><label id={`${auto}-l`}>{label}</label>{children}{hint && <span className="hint">{hint}</span>}</div>
 }
 export function Check({ checked, onChange, children, disabled }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode; disabled?: boolean }) {
   return <label className="check"><input type="checkbox" checked={checked} disabled={disabled} onChange={e => onChange(e.target.checked)} /><span>{children}</span></label>
@@ -133,7 +258,7 @@ export function RichText({ value, onChange, placeholder }: { value: string; onCh
 }
 export const Prose = ({ html }: { html: string }) => <div className="prose" dangerouslySetInnerHTML={{ __html: html }} />
 
-export function PeoplePicker({ value, onChange, options, placeholder = 'Add a person' }: { value: string[]; onChange: (v: string[]) => void; options?: Person[]; placeholder?: string }) {
+export function PeoplePicker({ value, onChange, options, placeholder = 'Add a person', id }: { value: string[]; onChange: (v: string[]) => void; options?: Person[]; placeholder?: string; id?: string }) {
   const all = useStore(s => s.people).filter(p => !p.removed)
   const opts = options ?? all
   return (
@@ -146,7 +271,7 @@ export function PeoplePicker({ value, onChange, options, placeholder = 'Add a pe
           })}
         </div>
       )}
-      <select value="" onChange={e => e.target.value && onChange([...value, e.target.value])}>
+      <select id={id} value="" onChange={e => e.target.value && onChange([...value, e.target.value])}>
         <option value="">{placeholder}</option>
         {opts.filter(p => !value.includes(p.id)).map(p => <option key={p.id} value={p.id}>{fullName(p)} ({p.position})</option>)}
       </select>
@@ -154,15 +279,18 @@ export function PeoplePicker({ value, onChange, options, placeholder = 'Add a pe
   )
 }
 
-export function PersonSelect({ value, onChange, options, none = 'Select a person' }: { value?: string; onChange: (v: string) => void; options?: Person[]; none?: string }) {
+export function PersonSelect({ value, onChange, options, none = 'Select a person', id }: { value?: string; onChange: (v: string) => void; options?: Person[]; none?: string; id?: string }) {
   const all = useStore(s => s.people).filter(p => !p.removed)
   return (
-    <select value={value ?? ''} onChange={e => onChange(e.target.value)}>
+    <select id={id} value={value ?? ''} onChange={e => onChange(e.target.value)}>
       <option value="">{none}</option>
       {(options ?? all).map(p => <option key={p.id} value={p.id}>{fullName(p)}</option>)}
     </select>
   )
 }
+
+PeoplePicker.passesId = true
+PersonSelect.passesId = true
 
 export function Toast() {
   const t = useStore(s => s.toast)
@@ -178,7 +306,7 @@ export function ConfirmHost() {
   if (!q) return null
   const close = (v: boolean) => { q.done(v); setQ(null) }
   return (
-    <Modal title={q.title} onClose={() => close(false)} footer={<><button className="btn ghost small" onClick={() => close(false)}>Cancel</button><button className="btn small" onClick={() => close(true)}>{q.yes}</button></>}>
+    <Modal title={q.title} onClose={() => close(false)} footer={<><button className="btn ghost small" autoFocus onClick={() => close(false)}>Cancel</button><button className="btn small" onClick={() => close(true)}>{q.yes}</button></>}>
       <p>{q.text}</p>
     </Modal>
   )

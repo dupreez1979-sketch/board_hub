@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Plus, ShieldCheck, ShieldAlert } from 'lucide-react'
+import { Download, Plus, ShieldCheck, ShieldAlert } from 'lucide-react'
+import { exportCsv } from './Registers'
 import { can, log, mutate, openVotesFor, personName, removePerson, sendEmail, toast, useMe, useStore, withdrawVotingRights } from '../store'
-import { ACCESS_LABEL, fmtDate, fmtDateTime, fullName, todayISO, uid } from '../lib'
+import { ACCESS_LABEL, STAGES, fmtDate, fmtDateTime, fullName, todayISO, uid } from '../lib'
 import { Avatar, Check, Empty, Field, Menu, Modal, Page, PeoplePicker, PersonSelect, Tabs, Tag, confirmDialog } from '../ui'
 import type { AccessLevel, Committee, Interest, Person } from '../types'
 
@@ -237,36 +238,44 @@ export function Interests() {
   const admin = can(me, 'admin')
   const [tab, setTab] = useState<'current' | 'past'>('current')
   const [edit, setEdit] = useState<Interest | null>(null)
-  const list = s.interests.filter(i => (tab === 'current' ? !i.closed : !!i.closed)).sort((a, b) => who(a).localeCompare(who(b)) || b.notified.localeCompare(a.notified))
+  const [person, setPerson] = useState('')
+  const inTab = s.interests.filter(i => (tab === 'current' ? !i.closed : !!i.closed))
+  const list = inTab.filter(i => !person || (i.personId ?? `name:${i.personName ?? ''}`) === person).sort((a, b) => who(a).localeCompare(who(b)) || b.notified.localeCompare(a.notified))
+  // everyone with an interest in the register, including people named who are not in the system
+  const declarers = [...new Map(s.interests.map(i => [i.personId ?? `name:${i.personName ?? ''}`, who(i)])).entries()].sort((a, b) => a[1].localeCompare(b[1]))
   function who(i: Interest) { return i.personId ? personName(i.personId) : i.personName ?? '' }
   const mayEdit = (i: Interest) => admin || (can(me, 'ownInterests') && i.personId === me.id)
-  const ok = edit && (edit.personId || edit.personName?.trim()) && edit.organisation.trim() && edit.nature.trim()
+  const ok = edit && (edit.personId || edit.personName?.trim()) && edit.organisation.trim() && edit.nature.trim() && !!edit.notified && edit.notified <= todayISO()
   const save = () => {
     if (!edit) return
-    const rec = { ...edit, id: edit.id || uid() }
+    const rec = { ...edit, organisation: edit.organisation.trim(), nature: edit.nature.trim(), id: edit.id || uid() }
     mutate(st => { const i = st.interests.findIndex(x => x.id === rec.id); if (i >= 0) st.interests[i] = rec; else st.interests.push(rec) })
     log('Interests', `${edit.id ? 'Updated' : 'Declared'} interest in ${rec.organisation} for ${who(rec)}`, rec.personId); setEdit(null)
   }
+  if (me.access === 'guest') return <Page title="Interests register"><Empty title="The register is for the board">Guests see the meetings they are invited to. The register of interests is open to directors and the people who run meetings.</Empty></Page>
   return (
     <Page title="Interests register" sub="Standing declarations of interest. The current register is included in every board pack that has a declarations item."
-      actions={can(me, 'ownInterests') && <button className="btn" onClick={() => setEdit({ id: '', personId: me.id, organisation: '', nature: '', notified: todayISO() })}><Plus size={16} />Declare an interest</button>}>
+      actions={<>
+        <div style={{ width: 220 }}><select aria-label="Filter by person" value={person} onChange={e => setPerson(e.target.value)}><option value="">All people</option>{declarers.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></div>
+        <button className="btn ghost small" title="Exports the interests shown on this tab, with the person filter applied" onClick={() => exportCsv(`interests-${tab}.csv`, [['Person', 'Organisation or matter', 'Nature of interest', 'Notified', 'Ended'], ...list.map(i => [who(i), i.organisation, i.nature, i.notified, i.closed ?? ''])])}><Download size={14} />Export</button>
+        {can(me, 'ownInterests') && <button className="btn" onClick={() => setEdit({ id: '', personId: me.id, organisation: '', nature: '', notified: todayISO() })}><Plus size={16} />Declare an interest</button>}</>}>
       <Tabs value={tab} onChange={setTab} tabs={[{ id: 'current', label: 'Current', count: s.interests.filter(i => !i.closed).length }, { id: 'past', label: 'Past', count: s.interests.filter(i => i.closed).length }]} />
       <div className="card flush pop">
         <table className="tbl"><thead><tr><th>Person</th><th>Organisation</th><th>Nature of interest</th><th>Notified</th>{tab === 'past' && <th>Ended</th>}<th /></tr></thead><tbody>
-          {list.map(i => <tr key={i.id}><td className="bold">{who(i)}</td><td>{i.organisation}</td><td className="small">{i.nature}</td><td className="small">{fmtDate(i.notified)}</td>{tab === 'past' && <td className="small">{fmtDate(i.closed)}</td>}
+          {list.map((i, n) => <tr key={i.id} style={n > 0 && who(list[n - 1]) === who(i) ? undefined : { borderTop: n ? '2px solid var(--line)' : undefined }}><td className="bold">{n > 0 && who(list[n - 1]) === who(i) ? '' : who(i)}</td><td>{i.organisation}</td><td className="small">{i.nature}</td><td className="small">{fmtDate(i.notified)}</td>{tab === 'past' && <td className="small">{fmtDate(i.closed)}</td>}
             <td>{mayEdit(i) && <Menu items={[{ label: 'Edit', onClick: () => setEdit(i) },
               i.closed ? { label: 'Reopen', onClick: () => { mutate(st => { delete st.interests.find(x => x.id === i.id)!.closed }); log('Interests', `Reopened interest in ${i.organisation} for ${who(i)}`, i.personId) } }
                 : { label: 'Mark as ended', onClick: () => { mutate(st => { st.interests.find(x => x.id === i.id)!.closed = todayISO() }); log('Interests', `Ended interest in ${i.organisation} for ${who(i)}`, i.personId) } },
-              ...(admin ? ['sep' as const, { label: 'Delete', danger: true, onClick: async () => { if (await confirmDialog('Delete this interest?', 'Use "Mark as ended" to keep the history. Deleting removes it from the register completely.', 'Delete')) mutate(st => { st.interests = st.interests.filter(x => x.id !== i.id) }) } }] : [])]} />}</td></tr>)}
+              ...(admin ? ['sep' as const, { label: 'Delete', danger: true, onClick: async () => { if (await confirmDialog('Delete this interest?', 'Use "Mark as ended" to keep the history. Deleting removes it from the register completely.', 'Delete')) { mutate(st => { st.interests = st.interests.filter(x => x.id !== i.id) }); log('Interests', `Deleted interest in ${i.organisation} for ${who(i)} (notified ${fmtDate(i.notified)}${i.closed ? `, ended ${fmtDate(i.closed)}` : ''})`, i.personId) } } }] : [])]} />}</td></tr>)}
         </tbody></table>
         {list.length === 0 && <Empty title={tab === 'current' ? 'No current interests' : 'No past interests'} />}
       </div>
       {edit && <Modal title={edit.id ? 'Edit interest' : 'Declare an interest'} onClose={() => setEdit(null)} footer={<><button className="btn ghost small" onClick={() => setEdit(null)}>Cancel</button><button className="btn small" disabled={!ok} onClick={save}>Save</button></>}>
         {admin ? <Field label="Person"><PersonSelect value={edit.personId} onChange={v => setEdit({ ...edit, personId: v || undefined })} none="Someone not in the system" /></Field> : <p className="bold">{fullName(me)}</p>}
         {admin && !edit.personId && <Field label="Name"><input type="text" value={edit.personName ?? ''} onChange={e => setEdit({ ...edit, personName: e.target.value })} /></Field>}
-        <Field label="Organisation or matter"><input type="text" value={edit.organisation} onChange={e => setEdit({ ...edit, organisation: e.target.value })} /></Field>
-        <Field label="Nature of interest" hint="For example: director, employee, shareholder, family member is a supplier."><textarea value={edit.nature} onChange={e => setEdit({ ...edit, nature: e.target.value })} /></Field>
-        <Field label="Date notified"><input type="date" value={edit.notified} onChange={e => setEdit({ ...edit, notified: e.target.value })} /></Field>
+        <Field label="Organisation or matter"><input type="text" maxLength={200} value={edit.organisation} onChange={e => setEdit({ ...edit, organisation: e.target.value })} /></Field>
+        <Field label="Nature of interest" hint="For example: director, employee, shareholder, family member is a supplier."><textarea maxLength={1000} value={edit.nature} onChange={e => setEdit({ ...edit, nature: e.target.value })} /></Field>
+        <Field label="Date notified" hint={edit.notified > todayISO() ? 'The date notified cannot be in the future.' : undefined}><input type="date" max={todayISO()} value={edit.notified} onChange={e => setEdit({ ...edit, notified: e.target.value })} /></Field>
       </Modal>}
     </Page>
   )
@@ -278,11 +287,34 @@ export function Committees() {
   const s = useStore()
   const admin = can(me, 'admin')
   const [edit, setEdit] = useState<Committee | null>(null)
+  const dupName = !!edit && s.committees.some(c => c.id !== edit.id && c.name.trim().toLowerCase() === edit.name.trim().toLowerCase())
+  const chairDropped = !!edit?.chair && !edit.members.includes(edit.chair)
   const save = () => {
-    if (!edit) return
-    const rec = { ...edit, id: edit.id || uid(), chair: edit.members.includes(edit.chair ?? '') ? edit.chair : undefined }
-    mutate(st => { const i = st.committees.findIndex(x => x.id === rec.id); if (i >= 0) st.committees[i] = rec; else st.committees.push(rec) })
-    log('Committees', `${edit.id ? 'Updated' : 'Added'} ${rec.name}`); setEdit(null)
+    if (!edit || dupName) return
+    const rec = { ...edit, name: edit.name.trim(), id: edit.id || uid(), chair: chairDropped ? undefined : edit.chair }
+    const before = s.committees.find(c => c.id === rec.id)
+    const added = rec.members.filter(x => !(before?.members ?? []).includes(x)), gone = (before?.members ?? []).filter(x => !rec.members.includes(x))
+    // membership changes flow to the committee's upcoming meetings whose minutes have not started
+    const upcoming = s.meetings.filter(m => m.committeeId === rec.id && m.date >= todayISO() && STAGES.indexOf(m.stage) < 3)
+    mutate(st => {
+      const i = st.committees.findIndex(x => x.id === rec.id); if (i >= 0) st.committees[i] = rec; else st.committees.push(rec)
+      st.meetings.filter(m => upcoming.some(u => u.id === m.id)).forEach(m => {
+        m.attendees = [...m.attendees.filter(x => !gone.includes(x)), ...added.filter(x => !m.attendees.includes(x) && !m.apologies.includes(x))]
+        m.apologies = m.apologies.filter(x => !gone.includes(x))
+      })
+    })
+    const parts = [added.length ? `added ${added.map(personName).join(', ')}` : '', gone.length ? `removed ${gone.map(personName).join(', ')}` : '', chairDropped ? 'cleared the chair, who is no longer a member' : '']
+      .filter(Boolean)
+    log('Committees', before ? `Updated ${rec.name}${before.name !== rec.name ? ` (was ${before.name})` : ''}${parts.length ? `: ${parts.join('; ')}` : ''}${(added.length || gone.length) && upcoming.length ? `. Attendees of ${upcoming.length} upcoming ${upcoming.length === 1 ? 'meeting' : 'meetings'} updated to match.` : ''}`
+      : `Added ${rec.name}`)
+    setEdit(null)
+  }
+  const del = async (c: Committee) => {
+    const meets = s.meetings.filter(m => m.committeeId === c.id)
+    if (meets.length) { toast(`${c.name} has ${meets.length} ${meets.length === 1 ? 'meeting' : 'meetings'}. Delete or move ${meets.length === 1 ? 'it' : 'them'} first.`); return }
+    if (!(await confirmDialog('Delete this committee?', `${c.name} will be removed. It has no meetings.`, 'Delete'))) return
+    mutate(st => { st.committees = st.committees.filter(x => x.id !== c.id) })
+    log('Committees', `Deleted ${c.name}`)
   }
   return (
     <Page title="Committees" sub="Committees have their own members and meetings. Committee meetings are visible only to the committee and to people who manage meetings."
@@ -290,18 +322,19 @@ export function Committees() {
       <div className="grid2">
         {s.committees.map(c => { const next = s.meetings.filter(m => m.committeeId === c.id && m.date >= todayISO()).sort((a, b) => a.date.localeCompare(b.date))[0]; return (
           <div key={c.id} className="card pop stack">
-            <div className="row"><h3 className="grow">{c.name}</h3>{admin && <Menu items={[{ label: 'Edit', onClick: () => setEdit(c) }, 'sep', { label: 'Delete', danger: true, onClick: async () => { if (await confirmDialog('Delete this committee?', 'Its meetings stay in the meetings list.', 'Delete')) mutate(st => { st.committees = st.committees.filter(x => x.id !== c.id) }) } }]} />}</div>
+            <div className="row"><h3 className="grow">{c.name}</h3>{admin && <Menu items={[{ label: 'Edit', onClick: () => setEdit(c) }, 'sep', { label: 'Delete', danger: true, disabled: s.meetings.some(m => m.committeeId === c.id), hint: 'Committees with meetings cannot be deleted', onClick: () => del(c) }]} />}</div>
             <p className="small muted">{c.purpose}</p>
             <div className="stack tight">{c.members.map(id => <div key={id} className="row"><Avatar id={id} size="sm" /><span className="grow">{personName(id)}</span>{c.chair === id && <Tag tone="hot">Chair</Tag>}</div>)}</div>
             <div className="small">{next ? <>Next meeting: <b>{fmtDate(next.date)}</b></> : <span className="muted">No meeting scheduled</span>}</div>
           </div>) })}
       </div>
       {s.committees.length === 0 && <Empty title="No committees yet" />}
-      {edit && <Modal title={edit.id ? 'Edit committee' : 'Add a committee'} onClose={() => setEdit(null)} footer={<><button className="btn ghost small" onClick={() => setEdit(null)}>Cancel</button><button className="btn small" disabled={!edit.name.trim()} onClick={save}>Save</button></>}>
-        <Field label="Name"><input type="text" autoFocus value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} /></Field>
+      {edit && <Modal title={edit.id ? 'Edit committee' : 'Add a committee'} onClose={() => setEdit(null)} footer={<><button className="btn ghost small" onClick={() => setEdit(null)}>Cancel</button><button className="btn small" disabled={!edit.name.trim() || dupName} onClick={save}>Save</button></>}>
+        <Field label="Name" hint={dupName ? 'Another committee already has this name.' : undefined}><input type="text" autoFocus maxLength={120} value={edit.name} onChange={e => setEdit({ ...edit, name: e.target.value })} /></Field>
         <Field label="Purpose"><textarea value={edit.purpose} onChange={e => setEdit({ ...edit, purpose: e.target.value })} /></Field>
         <Field label="Members"><PeoplePicker value={edit.members} onChange={v => setEdit({ ...edit, members: v })} /></Field>
         <Field label="Committee chair"><PersonSelect value={edit.chair} onChange={v => setEdit({ ...edit, chair: v || undefined })} options={s.people.filter(p => edit.members.includes(p.id))} none="No chair set" /></Field>
+        {chairDropped && <div className="alert warn small">{personName(edit.chair)} is the chair but is no longer a member. Saving clears the chair.</div>}
       </Modal>}
     </Page>
   )

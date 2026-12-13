@@ -102,6 +102,8 @@ export const meetings: Meeting[] = [
 {
   const oct = meetings[0]
   oct.sections[1].items[1].minutes[1] = action('Revise strategic plan measures', '<p>Update the measures of success and bring the plan back to the next meeting.</p>', '2026-11-20', ['p_ceo', 'p_gm'], 'done', { completedAt: '2026-11-18' })
+  // the budget was approved in December; in October the Board considered the first draft only
+  oct.sections[1].items[0].minutes[1] = note('<p>The Board considered the first draft and asked for a revised reserves scenario before the budget comes back for approval in December.</p>')
   oct.sections[1].items[0].minutes[2] = action('Confirm audit timetable', '<p>Agree dates with the auditor for the 2026 audit.</p>', '2026-11-30', ['p_fin'], 'not_started')
   const dec = meetings[1]
   dec.sections[0].items[1].confirmResults = { m_oct: { result: 'confirmed' } }
@@ -185,9 +187,9 @@ export const audit: AuditEntry[] = [
 ]
 
 export const topics: Topic[] = [
-  { id: uid(), month: 1, title: 'Adopt annual budget', notes: 'Full budget for the year.', meetingId: 'm_feb' },
+  { id: uid(), month: 1, title: 'Adopt annual budget', notes: 'Full budget for the year.' },
   { id: uid(), month: 1, title: 'Review register of interests', notes: '' },
-  { id: uid(), month: 3, title: 'Approve audited financial statements', notes: 'Auditor attends.', meetingId: 'm_apr' },
+  { id: uid(), month: 3, title: 'Approve audited financial statements', notes: 'Auditor attends.' },
   { id: uid(), month: 3, title: 'Chief Executive Officer performance review', notes: 'Board only session.' },
   { id: uid(), month: 5, title: 'Risk register review', notes: '' },
   { id: uid(), month: 7, title: 'Strategy day', notes: 'Half day workshop.' },
@@ -222,6 +224,8 @@ export const TEMPLATES: Record<string, { name: string; blurb: string; build: () 
         item('Chief Executive Officer report', { duration: 15, purpose: 'noting', tip: 'Take the report as read and use the time for questions.' }),
         item('Finance report', { duration: 10, purpose: 'noting' }),
         item('Actions from previous meetings', { type: 'action_list', duration: 10, purpose: 'noting', actionFilter: { overdue: true, completedSince: '', dueBefore: '' } }),
+        item('Health and safety review', { duration: 5, purpose: 'noting', tip: 'Incidents, near misses and safety matters since the last meeting, including child safety at performances and workshops.' }),
+        item('Board annual work plan', { duration: 5, purpose: 'noting', tip: 'Check progress against the annual work plan and note what is coming up at the next meeting.' }),
       ]),
       section('Other business', [item('Other business', { duration: 5 })]),
     ],
@@ -247,6 +251,8 @@ export const TEMPLATES: Record<string, { name: string; blurb: string; build: () 
       section('Reports for noting', [
         item('Management reports', { duration: 10, purpose: 'noting', tip: 'Taken as read. Questions by exception only.' }),
         item('Actions from previous meetings', { type: 'action_list', duration: 5, purpose: 'noting', actionFilter: { overdue: true, completedSince: '', dueBefore: '' } }),
+        item('Health and safety review', { duration: 5, purpose: 'noting', tip: 'Incidents, near misses and safety matters since the last meeting.' }),
+        item('Board annual work plan', { duration: 5, purpose: 'noting', tip: 'Check progress against the annual work plan.' }),
       ]),
       section('Directors only', [item('Directors only session', { duration: 10, purpose: 'discussion', tip: 'Time without management present. Minute outcomes only.' })]),
     ],
