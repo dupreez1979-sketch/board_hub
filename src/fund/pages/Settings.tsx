@@ -8,7 +8,7 @@ import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react'
 import { fmtDate, fmtDateTime, todayISO } from '../../lib'
 import { Check, Empty, Field, Page, Tabs, Tag, confirmDialog } from '../../ui'
 import type { CriteriaSet, FundStage, StageSettings } from '../types'
-import { STAGE_NAME, money, nameOf, useFund, useFundCan } from '../store'
+import { STAGE_NAME, batchRuleWords, money, nameOf, useFund, useFundCan } from '../store'
 import {
   blankCriterion, createCriteriaDraft, createStageDraft, discardCriteriaDraft, discardStageDraft, putCriteriaInForce, putStageInForce, ruleWords, saveCriteriaDraft,
   saveStageDraft, usedBy, versionState,
@@ -226,6 +226,7 @@ function StageView({ st }: { st: StageSettings }) {
             <div className="k">Amounts</div><div>{money(r.minAmount)} to {money(r.maxAmount)}</div>
             <div className="k">Conversation</div><div>{r.conversationRequired ? 'Required' : 'Not required'}</div>
             <div className="k">Fast route</div><div>{r.fastRouteEligible ? `Eligible up to ${money(r.fastRouteMaxAmount ?? 0)}${r.stage === 'presentation' ? ', when it follows a Fund-supported Development grant' : ''}` : 'Not eligible. Goes to a Board meeting.'}</div>
+            {r.stage === 'seed' && <><div className="k">Seed batches</div><div>{batchRuleWords(r.batchTriggerCount ?? 3, r.batchTriggerDays ?? 10)}</div></>}
             <div className="k">Members see others before submitting</div><div>{r.seeOthersBeforeSubmit ? 'Yes' : 'No'}</div>
             <div className="k">Pitch prompts</div><div>{r.pitchPrompts.length ? <ul className="set-ul">{r.pitchPrompts.map(p => <li key={p}>{p}</li>)}</ul> : 'None'}</div>
           </div>
@@ -274,6 +275,14 @@ function StageView({ st }: { st: StageSettings }) {
         <h3 style={{ fontSize: 15 }}>Board route</h3>
         <Check checked={d.fastRouteEligible} onChange={v => set({ fastRouteEligible: v })}>Eligible for the fast route (Fund decision resolution between meetings)</Check>
         {d.fastRouteEligible && <div className="grid2">{num('fastRouteMaxAmount', 'Fast route limit ($)', d.stage === 'presentation' ? 'Only when the request follows a Fund-supported Development grant.' : undefined)}</div>}
+        {d.stage === 'seed' && <>
+          <h3 style={{ fontSize: 15, marginTop: 8 }}>Seed batches</h3>
+          <div className="small muted">Fund staff are prompted to send Seed recommendations to the Board as one batch when either of these is reached, whichever comes first.</div>
+          <div className="grid2">
+            {num('batchTriggerCount', 'Final recommendations that start a batch', 'For example 3: a batch is proposed once three Seed recommendations are final.')}
+            {num('batchTriggerDays', 'Or business days after the oldest', 'For example 10: no applicant waits more than this for the Board.')}
+          </div>
+        </>}
         <div className="small muted">The Board decides every request on either route. Escalation flags always send a request to individual votes or a meeting.</div>
       </div>
       <div className="set-savebar">

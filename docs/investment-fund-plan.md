@@ -191,7 +191,7 @@ Target times (F22): small request, Council recommendation finalised to applicant
 ### 5.3 Rounds and between-round decisions
 
 - The Fund stays always open. Seed runs on a rolling basis with no rounds.
-- **Seed batches:** a batch is proposed when 3 Seed recommendations are final or 10 business days have passed since the oldest was finalised, whichever comes first (resolved between `p1` monthly and `p3` ad hoc; F4).
+- **Seed batches:** a batch is proposed when 3 Seed recommendations are final or 10 business days have passed since the oldest was finalised, whichever comes first. Both numbers are part of the versioned Seed settings, so a change is drafted, approved by the Board and put in force like any other setting (resolved between `p1` monthly and `p3` ad hoc; F4).
 - **Development and Presentation rounds:** `fund.rounds` with a cut-off date; an EOI joins the round whose cut-off falls on or after its load date. Recommend two rounds in the pilot year, aligned to Board meetings, moving to quarterly when volume justifies it (F3). Each round has: cut-off, fit replies by, pitch window, Council moderation meeting, Board paper deadline, Board meeting date, applicants told by.
 - **Between-round decisions for larger requests:** only by the urgent route above.
 - Cut-off dates are published as "to be considered in the next round, express interest by", which keeps "always open" honest.

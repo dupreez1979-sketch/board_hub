@@ -64,7 +64,7 @@ const initialFund = (): FundState => structuredClone({
   eligibilityDeclarations: seed.eligibilityDeclarations, accessRequests: seed.accessRequests,
 })
 
-export const useFund = create<FundState>()(persist(() => initialFund(), { name: 'board-hub-fund-prototype-v3' }))
+export const useFund = create<FundState>()(persist(() => initialFund(), { name: 'board-hub-fund-prototype-v4' }))
 export const mutateFund = (fn: (s: FundState) => void) => useFund.setState(produce(fn) as (s: FundState) => FundState)
 export const getFund = () => useFund.getState()
 export const resetFund = () => useFund.setState(initialFund())
@@ -825,14 +825,19 @@ export function useTasks() {
   return tasksFor(id, f, board)
 }
 
-/** Status of the next Seed batch: proposed at 3 final Seed recommendations or 10 business days after the oldest. */
+/** Status of the next Seed batch. The trigger (how many final recommendations, or how many business days after the oldest) comes from the Seed settings in force. */
 export function seedBatchStatus(f: FundState = getFund()) {
+  const st = inForceSettings('seed', f)
+  const count = st?.batchTriggerCount ?? 3, days = st?.batchTriggerDays ?? 10
   // Only recommendations not yet marked ready (a ready batch is already waiting for the company secretary).
   const waiting = f.applications.filter(a => a.stage === 'seed' && a.state === 'recommended' && finalRecommendation(a.id, f) && f.boardDrafts.some(d => d.applicationId === a.id && d.status === 'draft'))
   const oldest = waiting.map(a => finalRecommendation(a.id, f)!.finalisedAt!.slice(0, 10)).sort()[0]
-  const proposeBy = oldest ? addBusinessDays(oldest, 10) : undefined
-  return { waiting, proposeBy, due: waiting.length >= 3 || (!!proposeBy && proposeBy <= todayISO()) }
+  const proposeBy = oldest ? addBusinessDays(oldest, days) : undefined
+  return { waiting, proposeBy, count, days, rule: batchRuleWords(count, days), due: waiting.length >= count || (!!proposeBy && proposeBy <= todayISO()) }
 }
+
+export const batchRuleWords = (count: number, days: number) =>
+  `A batch is proposed at ${count} final Seed ${count === 1 ? 'recommendation' : 'recommendations'} or ${days} business ${days === 1 ? 'day' : 'days'} after the oldest, whichever comes first`
 
 export const PIPELINE_STATES: FundApplication['state'][] = ['received', 'screening', 'on_hold', 'invited', 'in_assessment', 'recommended', 'with_board', 'deferred']
 

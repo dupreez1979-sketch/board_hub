@@ -121,7 +121,7 @@ export default function BoardSubmissions() {
             <div className="card flush pop">
               <div className="card-h"><h3>Seed batch builder</h3>{sb.due ? <Tag tone="yellow">Batch due</Tag> : <Tag tone="soft">Not due yet</Tag>}</div>
               <div className="lrow small" style={{ display: 'block' }}>
-                A batch is proposed at 3 final Seed recommendations or 10 business days after the oldest, whichever comes first.
+                {sb.rule}. Set in the Seed settings.
                 {sb.waiting.length > 0 && ` ${sb.waiting.length} waiting${sb.proposeBy ? `; propose by ${fmtDate(sb.proposeBy)}` : ''}.`}
               </div>
               {seedDrafts.length ? seedDrafts.map(d => {

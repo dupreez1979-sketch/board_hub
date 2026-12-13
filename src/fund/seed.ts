@@ -109,11 +109,11 @@ const settingsBase = { status: 'in_force' as const, version: 1, effectiveFrom: '
 export const stageSettings: StageSettings[] = [
   { ...settingsBase, id: 'ss_seed_v1', status: 'superseded', stage: 'seed', method: 'recommendation_only', assessorsAssigned: 3, minResponses: 2, recommendationRule: { kind: 'counts', minRecommend: 2 }, splitHandling: 'council_chair',
     responseDays: 10, minAmount: 10000, maxAmount: 20000, conversationRequired: true, pitchPrompts: ['What is the idea and who is it for?', 'What will the Seed grant let you find out?'], replyTargetDays: 15,
-    fastRouteEligible: true, fastRouteMaxAmount: 20000 },
+    fastRouteEligible: true, fastRouteMaxAmount: 20000, batchTriggerCount: 3, batchTriggerDays: 10 },
   // Build step 4: Seed settings version 2 shortened the assessment deadline. Applications received before 1 December keep version 1.
   { ...settingsBase, id: 'ss_seed_v2', version: 2, effectiveFrom: '2026-12-01', approvedByRef: 'Board meeting of 2 December 2026, item 8.2', stage: 'seed', method: 'recommendation_only',
     assessorsAssigned: 3, minResponses: 2, recommendationRule: { kind: 'counts', minRecommend: 2 }, splitHandling: 'council_chair', responseDays: 7, minAmount: 10000, maxAmount: 20000,
-    conversationRequired: true, pitchPrompts: ['What is the idea and who is it for?', 'What will the Seed grant let you find out?'], replyTargetDays: 15, fastRouteEligible: true, fastRouteMaxAmount: 20000 },
+    conversationRequired: true, pitchPrompts: ['What is the idea and who is it for?', 'What will the Seed grant let you find out?'], replyTargetDays: 15, fastRouteEligible: true, fastRouteMaxAmount: 20000, batchTriggerCount: 3, batchTriggerDays: 10 },
   { ...settingsBase, id: 'ss_dev_v1', stage: 'development', method: 'scored', assessorsAssigned: 3, minResponses: 3, recommendationRule: { kind: 'average', minAverage: 3.5, minCriterion: 2 }, splitHandling: 'council_meeting',
     responseDays: 15, minAmount: 20000, maxAmount: 80000, conversationRequired: true, pitchPrompts: ['Show us where the work is now.', 'What will development change?', 'Who are your partners?'], replyTargetDays: 15,
     fastRouteEligible: false },
@@ -154,6 +154,10 @@ export const organisations: Organisation[] = [
   { id: 'o_firefly', legalName: 'Firefly Stage Company Inc', abn: '29 671 340 556', orgType: 'not_for_profit', state: 'TAS', principalPurposeArts: true, allianceMember: false, charityRegistered: true },
   { id: 'o_mallee', legalName: 'Mallee Moon Theatre Inc', abn: '74 210 563 918', orgType: 'not_for_profit', state: 'VIC', principalPurposeArts: true, allianceMember: false, charityRegistered: true },
   { id: 'o_harbour', legalName: 'Harbourlight Puppet Company Inc', abn: '93 602 118 457', orgType: 'not_for_profit', state: 'NSW', principalPurposeArts: true, allianceMember: false, charityRegistered: true },
+  { id: 'o_quoll', legalName: 'Quoll Hill Theatre Company Inc', abn: '58 731 220 694', orgType: 'not_for_profit', state: 'WA', principalPurposeArts: true, allianceMember: false, charityRegistered: true },
+  { id: 'o_gecko', legalName: 'Gecko Lane Productions Inc', abn: '45 118 903 372', orgType: 'not_for_profit', state: 'NT', principalPurposeArts: true, allianceMember: false, charityRegistered: true },
+  { id: 'o_kookaburra', legalName: 'Kookaburra Creek Players Inc', abn: '67 402 559 813', orgType: 'not_for_profit', state: 'QLD', principalPurposeArts: true, allianceMember: false, charityRegistered: true },
+  { id: 'o_brolga', legalName: 'Brolga Bay Theatre Inc', abn: '32 865 014 279', orgType: 'not_for_profit', state: 'NSW', principalPurposeArts: true, allianceMember: false, charityRegistered: true },
   { id: 'o_tidal', legalName: 'Tidal Flats Ensemble Inc', abn: '51 389 027 446', orgType: 'not_for_profit', state: 'NT', principalPurposeArts: true, allianceMember: false, charityRegistered: true },
 ]
 
@@ -165,6 +169,12 @@ export const contacts: Contact[] = [
   { id: 'ct_tindrum', organisationId: 'o_tindrum', fullName: 'Ruby Castellano', email: 'ruby@tindrum.example.org.au', phone: '0400 000 105' },
   { id: 'ct_wattle', organisationId: 'o_wattle', fullName: 'Priscilla Moana', email: 'priscilla@wattlestreet.example.org.au', phone: '0400 000 107' },
   { id: 'ct_harbour', organisationId: 'o_harbour', fullName: 'Rosa Delacroix', email: 'rosa@harbourlight.example.org.au', phone: '0400 000 108' },
+  { id: 'ct_mallee', organisationId: 'o_mallee', fullName: 'Grace Tonkin', email: 'grace@malleemoon.example.org.au', phone: '0400 000 109' },
+  { id: 'ct_tidal', organisationId: 'o_tidal', fullName: 'Jarrah Wilson', email: 'jarrah@tidalflats.example.org.au', phone: '0400 000 110' },
+  { id: 'ct_quoll', organisationId: 'o_quoll', fullName: 'Hamish Ostrowski', email: 'hamish@quollhill.example.org.au', phone: '0400 000 111' },
+  { id: 'ct_gecko', organisationId: 'o_gecko', fullName: 'Lani Fernandes', email: 'lani@geckolane.example.org.au', phone: '0400 000 112' },
+  { id: 'ct_kookaburra', organisationId: 'o_kookaburra', fullName: 'Bea Hollingsworth', email: 'bea@kookaburracreek.example.org.au', phone: '0400 000 113' },
+  { id: 'ct_brolga', organisationId: 'o_brolga', fullName: 'Oscar Nakamura', email: 'oscar@brolgabay.example.org.au', phone: '0400 000 114' },
   { id: 'ct_firefly', organisationId: 'o_firefly', fullName: 'Noah Pemberton', email: 'noah@firefly.example.org.au', phone: '0400 000 106' },
 ]
 
@@ -256,6 +266,78 @@ export const applications: FundApplication[] = [
       ev('2026-12-10T10:00:00', 'f_tomas', 'Council chair finalised the recommendation: fund $16,000', 'recommended'),
       ev('2026-12-11T15:00:00', 'f_priya', 'Marked ready for the Board in a Seed batch')],
   },
+  // Full applications (Development and Presentation), one at each step, for testing the meeting route end to end.
+  // 1. Screening: staff check eligibility, send the fit reply, assign a panel and book the pitch.
+  {
+    id: 'a_brolga', reference: 'EOI-2026-0013', organisationId: 'o_brolga', primaryContactId: 'ct_brolga', stage: 'development', projectTitle: 'The Night Library',
+    summary: 'A promenade theatre work for children aged 7 to 12, set in a regional library after closing time, where the books come out to play.\nDevelopment over 10 weeks in Port Macquarie with two library branches and a test showing for school holiday groups.',
+    amountRequested: 52000, state: 'screening', roundId: 'r_2027_1', route: 'meeting', criteriaSetId: 'cs_v1', stageSettingsId: 'ss_dev_v1', receivedAt: '2026-12-07', fitReplyDueOn: '2026-12-29',
+    assignedOfficerId: 'f_priya',
+    card: { organisationName: 'Brolga Bay Theatre Inc', projectTitle: 'The Night Library', keyPeople: ['Oscar Nakamura (director)', 'Freya Lindqvist (designer)'], partnerNames: ['Mid North Coast Libraries'], cardVersion: 1 },
+    eligibility: eligibilityTests.map(t => ({ testCode: t.code, result: t.code === 'COST' ? 'unclear' as const : 'pass' as const, evidence: t.code === 'COST' ? 'The budget includes $6,000 for a van. Check whether this is a vehicle purchase or hire.' : '', checkedBy: 'f_priya' })),
+    events: [ev('2026-12-07T15:20:00', 'system', 'Expression of interest received through the online form', 'received'), ev('2026-12-08T09:40:00', 'f_priya', 'Loaded and moved to screening', 'screening')],
+  },
+  // 2. Pitch held, no conversation note yet: staff record the note to open assessment.
+  {
+    id: 'a_tidal', reference: 'EOI-2026-0017', organisationId: 'o_tidal', primaryContactId: 'ct_tidal', stage: 'presentation', projectTitle: 'Stories of the Saltwater Kids: Top End tour',
+    summary: 'A three week tour of the work developed in 2026, to remote communities around Darwin and Katherine. Ten performances in school halls and community centres for children aged 5 to 10, with workshops led by local artists.',
+    amountRequested: 48000, state: 'invited', roundId: 'r_2027_1', route: 'meeting', parentProjectId: 'fp_tidal', criteriaSetId: 'cs_v1', stageSettingsId: 'ss_pres_v1', receivedAt: '2026-11-25', fitReplyDueOn: '2026-12-16',
+    assignedOfficerId: 'f_priya',
+    card: { organisationName: 'Tidal Flats Ensemble Inc', projectTitle: 'Stories of the Saltwater Kids: Top End tour', keyPeople: ['Jarrah Wilson (artistic director)', 'Maddie Crowe (producer)'], partnerNames: ['Katherine Regional Arts', 'Top End Schools Network'], cardVersion: 1 },
+    conversation: { type: 'pitch', scheduledAt: '2026-12-09T10:00:00', heldAt: '2026-12-09T10:00:00', staffLeadId: 'f_priya' },
+    eligibility: allPass('f_priya'),
+    events: [ev('2026-11-25T11:30:00', 'system', 'Expression of interest received through the online form', 'received'), ev('2026-11-26T09:15:00', 'f_priya', 'Loaded and moved to screening', 'screening'),
+      ev('2026-12-02T14:00:00', 'f_priya', 'Passed screening. Fit reply sent and pitch booked. Panel assigned.', 'invited'), ev('2026-12-09T11:05:00', 'f_priya', 'Pitch held. Conversation note to be recorded.')],
+  },
+  // 3. In assessment: Tomas and Lewis have scored. Ada has not declared or scored yet.
+  {
+    id: 'a_mallee', reference: 'EOI-2026-0018', organisationId: 'o_mallee', primaryContactId: 'ct_mallee', stage: 'development', projectTitle: 'Dust and Feathers',
+    summary: 'A physical theatre and puppetry work for children aged 6 to 11 about an emu chick who gets lost in a dust storm. Made with three Mallee primary schools.\nDevelopment over 14 weeks in Ouyen and a work in progress showing at the Ouyen Festival.',
+    amountRequested: 70000, state: 'in_assessment', roundId: 'r_2027_1', route: 'meeting', criteriaSetId: 'cs_v1', stageSettingsId: 'ss_dev_v1', receivedAt: '2026-10-28', fitReplyDueOn: '2026-11-18',
+    assignedOfficerId: 'f_priya',
+    card: { organisationName: 'Mallee Moon Theatre Inc', projectTitle: 'Dust and Feathers', keyPeople: ['Grace Tonkin (artistic director)', 'Wes Barlow (puppet maker)'], partnerNames: ['Ouyen Festival', 'Mallee Schools Cluster'], cardVersion: 1 },
+    conversation: { type: 'pitch', scheduledAt: '2026-11-24T13:00:00', heldAt: '2026-11-24T13:00:00', staffLeadId: 'f_priya', note: 'Grace presented the development plan and letters from all three schools. The festival has offered a slot for the showing in October 2027.' },
+    eligibility: allPass('f_priya'),
+    events: [ev('2026-10-28T10:00:00', 'system', 'Expression of interest received through the online form', 'received'), ev('2026-10-29T09:00:00', 'f_priya', 'Loaded and moved to screening', 'screening'),
+      ev('2026-11-06T12:00:00', 'f_priya', 'Passed screening. Pitch booked. Panel assigned.', 'invited'), ev('2026-11-25T09:00:00', 'f_priya', 'Conversation note recorded. Assessment opened.', 'in_assessment')],
+  },
+  // 4. All three scores in, rule result is Recommend: the Council chair finalises.
+  {
+    id: 'a_quoll', reference: 'EOI-2026-0015', organisationId: 'o_quoll', primaryContactId: 'ct_quoll', stage: 'presentation', projectTitle: 'The Quiet Room',
+    summary: 'A relaxed sensory performance for neurodivergent children aged 4 to 10 and their families. A season of 16 performances in Perth and Bunbury, with smaller audiences, a chill-out space and a visual story sent to families before they come.',
+    amountRequested: 65000, state: 'in_assessment', roundId: 'r_2027_1', route: 'meeting', criteriaSetId: 'cs_v1', stageSettingsId: 'ss_pres_v1', receivedAt: '2026-10-08', fitReplyDueOn: '2026-10-29',
+    assignedOfficerId: 'f_priya',
+    card: { organisationName: 'Quoll Hill Theatre Company Inc', projectTitle: 'The Quiet Room', keyPeople: ['Hamish Ostrowski (artistic director)', 'Dr Amira Saleh (access consultant)'], partnerNames: ['Bunbury Regional Entertainment Centre'], cardVersion: 1 },
+    conversation: { type: 'pitch', scheduledAt: '2026-11-12T11:00:00', heldAt: '2026-11-12T11:00:00', staffLeadId: 'f_priya', note: 'Hamish and Dr Saleh described the relaxed format and the family preparation pack. Bunbury has confirmed eight dates; Perth venue in negotiation.' },
+    eligibility: allPass('f_priya'),
+    events: [ev('2026-10-08T14:00:00', 'system', 'Expression of interest received through the online form', 'received'), ev('2026-10-09T09:30:00', 'f_priya', 'Loaded and moved to screening', 'screening'),
+      ev('2026-10-20T11:00:00', 'f_priya', 'Passed screening. Pitch booked. Panel assigned.', 'invited'), ev('2026-11-13T09:00:00', 'f_priya', 'Conversation note recorded. Assessment opened.', 'in_assessment')],
+  },
+  // 5. All three scores in, rule result is Do not recommend (low reach), but two members recommend: tests a chair recommendation that differs from the rule.
+  {
+    id: 'a_gecko', reference: 'EOI-2026-0016', organisationId: 'o_gecko', primaryContactId: 'ct_gecko', stage: 'development', projectTitle: 'Night Market',
+    summary: 'A music theatre work for children aged 8 to 12 set in a Darwin night market, written with young people from three cultural communities.\nDevelopment over eight weeks and a showing at a community centre in Palmerston.',
+    amountRequested: 40000, state: 'in_assessment', roundId: 'r_2027_1', route: 'meeting', criteriaSetId: 'cs_v1', stageSettingsId: 'ss_dev_v1', receivedAt: '2026-10-02', fitReplyDueOn: '2026-10-23',
+    assignedOfficerId: 'f_priya',
+    card: { organisationName: 'Gecko Lane Productions Inc', projectTitle: 'Night Market', keyPeople: ['Lani Fernandes (writer and composer)', 'Tom Haddad (director)'], partnerNames: ['Palmerston Youth Hub'], cardVersion: 1 },
+    conversation: { type: 'pitch', scheduledAt: '2026-11-10T15:00:00', heldAt: '2026-11-10T15:00:00', staffLeadId: 'f_priya', note: 'Lani played two songs from the work. The showing is planned for one community centre only; touring is not yet planned.' },
+    eligibility: allPass('f_priya'),
+    events: [ev('2026-10-02T16:10:00', 'system', 'Expression of interest received through the online form', 'received'), ev('2026-10-05T10:00:00', 'f_priya', 'Loaded and moved to screening', 'screening'),
+      ev('2026-10-14T13:00:00', 'f_priya', 'Passed screening. Pitch booked. Panel assigned.', 'invited'), ev('2026-11-11T09:00:00', 'f_priya', 'Conversation note recorded. Assessment opened.', 'in_assessment')],
+  },
+  // 6. Recommended and final: staff prepare it for the Board, the company secretary places it on the February Board agenda.
+  {
+    id: 'a_kookaburra', reference: 'EOI-2026-0014', organisationId: 'o_kookaburra', primaryContactId: 'ct_kookaburra', stage: 'development', projectTitle: 'The Upside-Down River',
+    summary: 'A theatre and shadow work for children aged 5 to 9 about a river in central Queensland that flows backwards for one night each year. Made with Darumbal artists.\nDevelopment over 12 weeks in Rockhampton and two school showings.',
+    amountRequested: 55000, state: 'recommended', roundId: 'r_2027_1', route: 'meeting', criteriaSetId: 'cs_v1', stageSettingsId: 'ss_dev_v1', receivedAt: '2026-09-30', fitReplyDueOn: '2026-10-21',
+    assignedOfficerId: 'f_priya',
+    card: { organisationName: 'Kookaburra Creek Players Inc', projectTitle: 'The Upside-Down River', keyPeople: ['Bea Hollingsworth (director)', 'Uncle Ray Saunders (cultural adviser)'], partnerNames: ['Rockhampton Regional Gallery'], cardVersion: 1 },
+    conversation: { type: 'pitch', scheduledAt: '2026-10-29T10:00:00', heldAt: '2026-10-29T10:00:00', staffLeadId: 'f_priya', note: 'Bea and Uncle Ray presented the development plan and the cultural protocols agreed with Darumbal elders. The gallery will host the showings.' },
+    eligibility: allPass('f_priya'),
+    events: [ev('2026-09-30T09:45:00', 'system', 'Expression of interest received through the online form', 'received'), ev('2026-10-01T10:00:00', 'f_priya', 'Loaded and moved to screening', 'screening'),
+      ev('2026-10-09T11:00:00', 'f_priya', 'Passed screening. Pitch booked. Panel assigned.', 'invited'), ev('2026-10-30T09:00:00', 'f_priya', 'Conversation note recorded. Assessment opened.', 'in_assessment'),
+      ev('2026-12-07T15:00:00', 'f_tomas', 'Council chair finalised the recommendation: fund $55,000', 'recommended')],
+  },
   {
     id: 'a_tindrum', reference: 'EOI-2026-0003', organisationId: 'o_tindrum', primaryContactId: 'ct_tindrum', stage: 'seed', projectTitle: 'Songs from the Back Paddock',
     summary: 'A singing and storytelling show for children in the Wheatbelt.', amountRequested: 12000, state: 'closed', closedReason: 'ineligible', route: 'fast',
@@ -331,6 +413,11 @@ export const assignments: Assignment[] = [
   asg('a_wattle', 'f_ada', '2026-12-04'), asg('a_wattle', 'f_lewis', '2026-12-04'), asg('a_wattle', 'f_hana', '2026-12-04'),
   asg('a_harbour', 'f_ada', '2026-12-05'), asg('a_harbour', 'f_lewis', '2026-12-05'), asg('a_harbour', 'f_hana', '2026-12-05'),
   asg('a_bright', 'f_tomas', '2026-12-18', 'panel_lead'), asg('a_bright', 'f_ada', '2026-12-18'), asg('a_bright', 'f_lewis', '2026-12-18'),
+  asg('a_tidal', 'f_tomas', '2026-12-30', 'panel_lead'), asg('a_tidal', 'f_ada', '2026-12-30'), asg('a_tidal', 'f_lewis', '2026-12-30'),
+  asg('a_mallee', 'f_tomas', '2026-12-16', 'panel_lead'), asg('a_mallee', 'f_ada', '2026-12-16'), asg('a_mallee', 'f_lewis', '2026-12-16'),
+  asg('a_quoll', 'f_tomas', '2026-12-04', 'panel_lead'), asg('a_quoll', 'f_ada', '2026-12-04'), asg('a_quoll', 'f_lewis', '2026-12-04'),
+  asg('a_gecko', 'f_tomas', '2026-12-02', 'panel_lead'), asg('a_gecko', 'f_ada', '2026-12-02'), asg('a_gecko', 'f_lewis', '2026-12-02'),
+  asg('a_kookaburra', 'f_tomas', '2026-11-20', 'panel_lead'), asg('a_kookaburra', 'f_ada', '2026-11-20'), asg('a_kookaburra', 'f_hana', '2026-11-20'),
 ]
 
 const W = 'v1'
@@ -354,6 +441,13 @@ export const declarations: ConflictDeclaration[] = [
   dec('a_wattle', 'p_sec', '2026-12-11T16:00:00'), dec('a_harbour', 'p_sec', '2026-12-11T16:01:00'),
   dec('a_bright', 'f_tomas', '2026-11-27T10:00:00'), dec('a_bright', 'f_ada', '2026-11-28T09:12:00'),
   dec('a_bright', 'f_lewis', '2026-11-28T11:40:00', 'unsure', { category: 'contract', description: 'Southern Lights Festival is listed as a partner. I am contracted to the festival as a programming consultant for 2027.' }),
+  // full applications
+  dec('a_brolga', 'f_priya', '2026-12-08T09:38:00'), dec('a_tidal', 'f_priya', '2026-11-26T09:10:00'), dec('a_mallee', 'f_priya', '2026-10-29T08:55:00'),
+  dec('a_quoll', 'f_priya', '2026-10-09T09:25:00'), dec('a_gecko', 'f_priya', '2026-10-05T09:55:00'), dec('a_kookaburra', 'f_priya', '2026-10-01T09:55:00'),
+  dec('a_mallee', 'f_tomas', '2026-11-25T10:00:00'), dec('a_mallee', 'f_lewis', '2026-11-26T08:20:00'),
+  dec('a_quoll', 'f_tomas', '2026-11-13T10:00:00'), dec('a_quoll', 'f_ada', '2026-11-13T19:30:00'), dec('a_quoll', 'f_lewis', '2026-11-14T08:00:00'),
+  dec('a_gecko', 'f_tomas', '2026-11-11T10:00:00'), dec('a_gecko', 'f_ada', '2026-11-11T18:45:00'), dec('a_gecko', 'f_lewis', '2026-11-12T07:50:00'),
+  dec('a_kookaburra', 'f_tomas', '2026-10-30T10:00:00'), dec('a_kookaburra', 'f_ada', '2026-10-30T19:00:00'), dec('a_kookaburra', 'f_hana', '2026-10-31T12:00:00'),
 ]
 
 export const exclusions: Exclusion[] = [
@@ -391,6 +485,22 @@ export const assessments: Assessment[] = [
   })),
   { id: 'asm_b_ada', applicationId: 'a_bright', assessorId: 'f_ada', criteriaSetId: 'cs_v1', stageSettingsId: 'ss_dev_v1', status: 'submitted', overallView: 'recommend', scores: v1Scores(5, 4, 2, 3, 3),
     comment: 'Highly original. Reach is limited to a single shopping centre season.', submittedAt: '2026-12-06T14:00:00' },
+  // full applications
+  ...([['a_mallee', 'f_tomas', [4, 4, 5, 3, 3], 'recommend', 'A strong idea with real school partnerships. The budget for puppet making looks light.', '2026-12-03T10:00:00'],
+    ['a_mallee', 'f_lewis', [4, 5, 5, 4, 3], 'recommend', 'Reaches children in small towns with little access to theatre. Clear plan.', '2026-12-05T08:30:00'],
+    ['a_quoll', 'f_tomas', [4, 5, 4, 4, 4], 'recommend', 'An important access model, well planned with an expert adviser.', '2026-11-30T10:00:00'],
+    ['a_quoll', 'f_ada', [5, 5, 4, 4, 4], 'recommend', 'Exactly the kind of access work the Fund should support.', '2026-12-01T19:20:00'],
+    ['a_quoll', 'f_lewis', [4, 4, 5, 3, 4], 'recommend', 'Strong reach. The Perth venue should be confirmed before the offer.', '2026-12-02T08:10:00'],
+    ['a_gecko', 'f_tomas', [4, 4, 2, 3, 3], 'recommend', 'Exciting new voices. Reach is limited to one showing at this stage, which is normal for development.', '2026-11-27T10:00:00'],
+    ['a_gecko', 'f_ada', [3, 3, 1, 3, 3], 'do_not_recommend', 'Good songs, but one showing in one venue reaches very few children.', '2026-11-28T20:00:00'],
+    ['a_gecko', 'f_lewis', [4, 3, 2, 4, 3], 'recommend', 'A capable team. I would fund it with a condition about a second showing.', '2026-11-29T08:00:00'],
+    ['a_kookaburra', 'f_tomas', [4, 4, 4, 4, 4], 'recommend', 'Thoughtful cultural process and a good gallery partner.', '2026-11-16T10:00:00'],
+    ['a_kookaburra', 'f_ada', [5, 4, 3, 4, 4], 'recommend', 'A beautiful idea, strongly led.', '2026-11-17T19:00:00'],
+    ['a_kookaburra', 'f_hana', [4, 5, 4, 3, 4], 'recommend', 'Strong for younger children. Capacity is fine with the gallery on board.', '2026-11-18T12:30:00'],
+  ] as const).map(([app, who, sc, view, comment, at]): Assessment => ({
+    id: `asm_${app}_${who}`, applicationId: app, assessorId: who, criteriaSetId: 'cs_v1', stageSettingsId: app === 'a_quoll' ? 'ss_pres_v1' : 'ss_dev_v1', status: 'submitted',
+    overallView: view, scores: v1Scores(sc[0], sc[1], sc[2], sc[3], sc[4]), comment, submittedAt: at,
+  })),
 ]
 
 export const recommendations: Recommendation[] = [
@@ -412,12 +522,17 @@ export const recommendations: Recommendation[] = [
     ruleResult: { outcome: 'recommend', summary: '3 of 3 recommend.', recommend: 3, doNotRecommend: 0, moreInformation: 0, responses: 3 },
     conditions: '', reasons: 'Strong community partnership and a clear question for the Seed stage.', dissent: '', differsFromRule: false,
     declarationSummary: 'Tomas Wren, Ada Kowal and Lewis Marchetti declared no conflict.', finalisedBy: 'f_tomas', finalisedAt: '2026-09-25T12:00:00' },
+  { id: 'rec_kb_1', applicationId: 'a_kookaburra', version: 1, status: 'final', recommendation: 'fund', amount: 55000,
+    ruleResult: { outcome: 'recommend', summary: '3 of 3 recommend. Average 4.0 of 5.', recommend: 3, doNotRecommend: 0, moreInformation: 0, responses: 3, average: 4.0 },
+    conditions: '', reasons: 'A strong development process for children aged 5 to 9, led with Darumbal artists under agreed cultural protocols, with a confirmed gallery partner.', dissent: '', differsFromRule: false,
+    declarationSummary: 'Tomas Wren, Ada Kowal and Hana Brook declared no conflict.', finalisedBy: 'f_tomas', finalisedAt: '2026-12-07T15:00:00' },
 ]
 
 export const boardDrafts: BoardSubmissionDraft[] = [
   { id: 'bd_pb', applicationId: 'a_paperboat', recommendationId: 'rec_pb_1', route: 'fast', status: 'draft',
     purposeFit: 'Takes a Fund-supported work to regional children with less access to theatre, in line with the Initiative\'s purpose.',
     staffComment: 'Follows the 2026 Development grant, which was acquitted on time.', envelopeNote: '' },
+  { id: 'bd_kb', applicationId: 'a_kookaburra', recommendationId: 'rec_kb_1', route: 'meeting', status: 'draft', purposeFit: '', staffComment: '', envelopeNote: '' },
 ]
 
 // Build step 4: a Seed batch of two, marked ready by Fund staff, waiting for the company secretary.

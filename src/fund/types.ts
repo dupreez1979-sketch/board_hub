@@ -221,6 +221,10 @@ export interface StageSettings {
   replyTargetDays: number
   fastRouteEligible: boolean
   fastRouteMaxAmount?: number
+  /** Seed only: a batch for the Board is proposed at this many final recommendations... */
+  batchTriggerCount?: number
+  /** ...or this many business days after the oldest was finalised, whichever comes first. */
+  batchTriggerDays?: number
   approvedByRef?: string
 }
 

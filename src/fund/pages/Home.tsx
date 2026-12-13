@@ -126,10 +126,10 @@ export default function FundHome() {
               {batch.waiting.length ? (
                 <>
                   <div>{batch.waiting.length} Seed {batch.waiting.length === 1 ? 'recommendation is' : 'recommendations are'} final and waiting for a Fund decision resolution.</div>
-                  <div className="small muted">A batch is proposed at 3 final Seed recommendations or 10 business days after the oldest{batch.proposeBy ? `, so by ${fmtDate(batch.proposeBy)}` : ''}.</div>
+                  <div className="small muted">{batch.rule}{batch.proposeBy ? `, so by ${fmtDate(batch.proposeBy)}` : ''}.</div>
                   {batch.due ? <Tag tone="yellow">Batch due now</Tag> : null}
                 </>
-              ) : <div className="small muted">No Seed recommendations are waiting. A batch is proposed at 3 final Seed recommendations or 10 business days after the oldest.</div>}
+              ) : <div className="small muted">No Seed recommendations are waiting. {batch.rule}.</div>}
               {f.batches.filter(b => b.status !== 'closed').map(b => (
                 <div key={b.id} className="small">
                   {b.status === 'ready' ? 'Batch ready for the company secretary' : b.route === 'meeting' ? 'Placed on a Board agenda' : 'Batch sent'}: {b.applicationIds.length} {b.applicationIds.length === 1 ? 'item' : 'items'}
