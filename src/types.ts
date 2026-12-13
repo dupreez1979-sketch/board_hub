@@ -1,3 +1,6 @@
+// Fund module addition: a 'fund_decision' resolution holds one item per Fund request.
+import type { FundResolutionItem } from './fund/types'
+
 export type AccessLevel = 'administrator' | 'chair' | 'secretary' | 'director' | 'senior_executive' | 'guest'
 
 export interface Person {
@@ -190,7 +193,7 @@ export interface Comment { id: string; by: string; at: string; text: string }
 
 export interface Resolution {
   id: string
-  kind: 'resolution' | 'report'
+  kind: 'resolution' | 'report' | 'fund_decision'
   title: string
   organiser: string
   motion: string
@@ -211,6 +214,8 @@ export interface Resolution {
   reason?: string
   /** The thresholds that applied when voting closed. */
   rule?: { participation: number; pass: number }
+  // Fund module addition: items of a Fund decision resolution. For this kind, voters lists the directors who still have an item to act on.
+  fundItems?: FundResolutionItem[]
 }
 
 export interface EmailLog {

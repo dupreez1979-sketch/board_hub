@@ -54,7 +54,9 @@ export const useStore = create<State>()(persist(() => initial(), {
 /** Apply a change to the store. All writes go through here. */
 export const mutate = (fn: (s: State) => void) => useStore.setState(produce(fn) as (s: State) => State)
 export const get = () => useStore.getState()
-export const resetDemo = () => { useStore.setState({ ...initial(), signedIn: true }); ensurePacks() }
+// Fund module addition: other modules (src/fund/store.ts) register their own sample data reset here.
+export const resetHooks: (() => void)[] = []
+export const resetDemo = () => { useStore.setState({ ...initial(), signedIn: true }); ensurePacks(); resetHooks.forEach(f => f()) }
 // sample meetings that are already published get their pack built on first load
 // The sample packs were built at 9 am on the meeting day, so their frozen content leaves out what happened later.
 // A pack saved before packs kept their content gets its content frozen now.
@@ -138,6 +140,10 @@ export const allDecisions = (s: State): DecisionRow[] => [
     ({ id: x.id, type: 'Meeting' as const, title: x.title, date: x.decisionDate ?? m.date, outcome: x.outcome ?? '', meetingId: m.id, itemId: it.id, body: x.body, source: `${m.title}, ${schedule(m).map[it.id]?.num ?? ''} ${it.title}`, mover: x.mover, seconder: x.seconder }))))),
   ...s.resolutions.filter(r => r.kind === 'resolution' && r.status === 'closed' && r.outcome === 'approved').map(r =>
     ({ id: r.id, type: 'Circular resolution' as const, title: r.title, date: r.decisionDate ?? r.closes.slice(0, 10), outcome: r.outcome, resolutionId: r.id, body: r.motion, source: 'Circular resolution' })),
+  // Fund module addition: each approved item of a Fund decision resolution is its own decision, hidden from a director who stepped out of it.
+  ...s.resolutions.filter(r => r.kind === 'fund_decision').flatMap(r => (r.fundItems ?? [])
+    .filter(i => i.outcome === 'approved' && !i.declarations.some(d => d.personId === s.userId && (d.resolution ?? d.choice) !== 'no_conflict'))
+    .map(i => ({ id: i.id, type: 'Circular resolution' as const, title: `Fund decision: ${i.projectTitle}`, date: (i.closedAt ?? r.closes).slice(0, 10), outcome: 'approved' as const, resolutionId: r.id, body: `<p>${i.motion}</p>`, source: 'Circular resolution' }))),
 ].sort((a, b) => b.date.localeCompare(a.date))
 /** Decisions a person may see: from minutes they can read and resolutions sent to them. */
 export const visibleDecisions = (s: State, p: Person) => allDecisions(s).filter(d => {

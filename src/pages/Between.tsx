@@ -5,7 +5,8 @@ import { can, canSeeFile, canSeeResolution, castResolutionBallot, changeResoluti
 import { OUTCOME_LABEL, OUTCOME_TONE, ago, fmtDate, fmtDateTime, fullName, nowISO, stripHtml, timeOf, toLocalInput, uid } from '../lib'
 import { Avatar, Empty, Field, Menu, Modal, Page, PeoplePicker, PersonSelect, Prose, RichText, Tag, confirmDialog, rowLink, usePageTitle } from '../ui'
 import { BallotModal, Tally } from './AgendaEditor'
-import type { Choice, Resolution } from '../types'
+import type { Choice, Outcome, Resolution } from '../types'
+import FundResolution from '../fund/board/FundResolution' // Fund module addition
 
 const ST_LABEL: Record<Resolution['status'], string> = { draft: 'Draft', discussion: 'Discussion', voting: 'Voting in progress', pending: 'Outcome pending', closed: 'Closed' }
 const ST_TONE: Record<Resolution['status'], string> = { draft: 'outline', discussion: 'yellow', voting: 'blue', pending: 'violet', closed: 'soft' }
@@ -114,7 +115,7 @@ export function Between() {
       actions={can(me, 'manage') && <Menu trigger={<button className="btn"><Plus size={16} />Add resolution or report</button>} items={[{ label: 'Circular resolution', onClick: () => setForm('resolution') }, { label: 'Between meeting report', onClick: () => setForm('report') }]} />}>
       <div className="card row wrap" style={{ marginBottom: 16 }}>
         <input type="search" aria-label="Search between meetings" style={{ flex: 2, minWidth: 200 }} placeholder="Search" value={q} onChange={e => setQ(e.target.value)} />
-        <select aria-label="Type" style={{ flex: 1 }} value={type} onChange={e => setType(e.target.value)}><option value="">All types</option><option value="resolution">Circular resolutions</option><option value="report">Reports</option></select>
+        <select aria-label="Type" style={{ flex: 1 }} value={type} onChange={e => setType(e.target.value)}><option value="">All types</option><option value="resolution">Circular resolutions</option><option value="report">Reports</option><option value="fund_decision">Fund decision resolutions</option></select>
         <select aria-label="Status" style={{ flex: 1 }} value={status} onChange={e => setStatus(e.target.value)}><option value="">All statuses</option>{Object.entries(ST_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}<option value="sent">Sent (reports)</option></select>
         <select style={{ flex: 1 }} value={outcome} onChange={e => setOutcome(e.target.value)} aria-label="Outcome"><option value="">All outcomes</option><option value="approved">Approved</option><option value="not_approved">Not approved</option></select>
       </div>
@@ -122,8 +123,8 @@ export function Between() {
         {rows.map(r => (
           <div key={r.id} className="lrow click" {...rowLink(() => nav(`/between/${r.id}`))}>
             <div className="grow"><div className="title">{r.title}</div>
-              <div className="small muted">{r.status === 'draft' ? (r.kind === 'report' ? 'Report not sent yet' : 'Not started') : r.kind === 'report' ? `Report from ${personName(r.organiser)}, ${fmtDate(r.opens)}` : r.status === 'discussion' ? `Voting opens in ${until(r.opens)}` : r.status === 'voting' ? `Voting closes in ${until(r.closes)}` : `Voting closed ${fmtDate(r.closedAt ?? r.decisionDate ?? r.closes)}`} · {r.docs.length} {r.docs.length === 1 ? 'document' : 'documents'}</div></div>
-            {r.kind === 'report' ? <><Tag tone="soft">Report</Tag>{r.status === 'draft' && <Tag tone={ST_TONE.draft}>Draft</Tag>}</> : <><Tag tone={ST_TONE[r.status]}>{ST_LABEL[r.status]}</Tag>{r.status === 'closed' && <Tag tone={OUTCOME_TONE[r.outcome]}>{OUTCOME_LABEL[r.outcome]}</Tag>}</>}
+              <div className="small muted">{r.status === 'draft' ? (r.kind === 'report' ? 'Report not sent yet' : 'Not started') : r.kind === 'report' ? `Report from ${personName(r.organiser)}, ${fmtDate(r.opens)}` : r.status === 'discussion' ? `Voting opens in ${until(r.opens)}` : r.status === 'voting' ? `Voting closes in ${until(r.closes)}` : `Voting closed ${fmtDate(r.closedAt ?? r.decisionDate ?? r.closes)}`} · {r.kind === 'fund_decision' ? `Fund decision resolution, ${r.fundItems?.length ?? 0} requests` /* Fund module addition */ : `${r.docs.length} ${r.docs.length === 1 ? 'document' : 'documents'}`}</div></div>
+            {r.kind === 'report' ? <><Tag tone="soft">Report</Tag>{r.status === 'draft' && <Tag tone={ST_TONE.draft}>Draft</Tag>}</> : <><Tag tone={ST_TONE[r.status]}>{ST_LABEL[r.status]}</Tag>{r.status === 'closed' && !(r.kind === 'fund_decision' && !r.outcome) && <Tag tone={OUTCOME_TONE[r.outcome]}>{OUTCOME_LABEL[r.outcome]}</Tag>}</>}
           </div>))}
         {rows.length === 0 && <Empty title="Nothing here yet">Circular resolutions and reports will be listed here.</Empty>}
       </div>
@@ -144,6 +145,8 @@ export function BetweenDetail() {
   useEffect(() => { syncResolutions() }, [id])
   if (!r) return <Empty title="Not found" action={<button className="btn small" onClick={() => nav('/between')}>Back to between meetings</button>} />
   if (!canSeeResolution(me, r)) return <Navigate to="/between" replace />
+  // Fund module addition: a Fund decision resolution has its own item-by-item screen (src/fund/board).
+  if (r.kind === 'fund_decision') return <FundResolution />
   const host = can(me, 'manage')
   const mayComment = r.voters.includes(me.id) || host
   const up = (fn: (x: Resolution) => void) => mutate(st => fn(st.resolutions.find(x => x.id === r.id)!))
