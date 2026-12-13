@@ -7,6 +7,7 @@ import { toast } from '../store'
 import type { ConflictCategory, DeclChoice, FundApplication, FundStage, IntakeSubmission, LetterCode, Round } from './types'
 import { eligibilityTests } from './seed'
 import { OUTCOME_CODES } from './letters'
+import { addToSession, slotFor } from './pitch'
 import {
   STAGE_NAME, addBusinessDays, declStatus, declareIntake, draftLetterFor, event, finalRecommendation, findApp, fundCan, getFund, logFund, markReady, matchInterests,
   meId, mutateFund, nameOf, norm, refuse, sendOutcomeLetter, settingsFor, submitToBoard,
@@ -181,28 +182,31 @@ export function closeIneligible(appId: string): boolean {
 }
 
 /** Eligible: send the fit reply, book the conversation and assign the panel from the stage settings. */
-export function invite(appId: string, conversationAt: string, panel: string[]): boolean {
+export function invite(appId: string, conversationAt: string, panel: string[], sessionId?: string): boolean {
   const me = meId(), f = getFund(), app = findApp(appId, f)
   if (!app || !staffOnly() || !clearOn(app)) return false
   if (app.state !== 'screening') return refuse('Only an application in screening can be invited.')
   const tests = eligibilityTests.filter(t => t.stages.includes(app.stage))
   if (tests.some(t => !['pass', 'not_applicable'].includes(app.eligibility.find(e => e.testCode === t.code)?.result ?? ''))) return refuse('Every published test must pass before inviting.')
-  if (!conversationAt) return refuse('Choose a time for the conversation.')
+  if (!conversationAt && !sessionId) return refuse(app.stage === 'seed' ? 'Choose a time for the Seed chat.' : 'Choose a pitch session, or a separate time.')
   const st = settingsFor(app, f)
+  const base = conversationAt || f.pitchSessions.find(x => x.id === sessionId)?.date || todayISO()
   if (panel.length < st.minResponses) return refuse(`Assign at least ${st.minResponses} Council members (the stage settings ask for ${st.assessorsAssigned}).`)
   mutateFund(s => {
     const a = s.applications.find(x => x.id === appId)!
-    a.conversation = { type: a.stage === 'seed' ? 'seed_chat' : 'pitch', scheduledAt: conversationAt, staffLeadId: me }
+    a.conversation = { type: a.stage === 'seed' ? 'seed_chat' : 'pitch', scheduledAt: conversationAt || undefined, staffLeadId: me }
     panel.forEach((p, i) => {
       if (!s.assignments.some(x => x.applicationId === appId && x.personId === p))
-        s.assignments.push({ id: uid(), applicationId: appId, personId: p, role: i === 0 && a.stage !== 'seed' ? 'panel_lead' : 'assessor', dueOn: addBusinessDays(conversationAt, st.responseDays), assignedBy: me })
+        s.assignments.push({ id: uid(), applicationId: appId, personId: p, role: i === 0 && a.stage !== 'seed' ? 'panel_lead' : 'assessor', dueOn: addBusinessDays(base, st.responseDays), assignedBy: me })
     })
     matchInterests(s, a)
-    event(a, `Passed screening. ${a.stage === 'seed' ? 'Seed chat' : 'Pitch'} booked for ${fmtDate(conversationAt)}. Panel assigned: ${panel.map(nameOf).join(', ')}. Each member has a task to declare.`, 'invited')
-    s.letters.push(draftLetterFor(a, 'L1', s), draftLetterFor(a, 'L5', s))
+    event(a, `Passed screening. ${sessionId ? 'Pitch to be given a time in a pitch session' : `${a.stage === 'seed' ? 'Seed chat' : 'Pitch'} booked for ${fmtDate(conversationAt)}`}. Panel assigned: ${panel.map(nameOf).join(', ')}. Each member has a task to declare.`, 'invited')
+    s.letters.push(draftLetterFor(a, 'L1', s))
+    if (!sessionId) s.letters.push(draftLetterFor(a, 'L5', s))
   })
+  if (sessionId) addToSession(sessionId, appId)
   logFund('Screening', `Invited ${app.reference} and assigned the panel`, appId)
-  toast('Invited. Letters L1 and L5 are drafted, and each panel member has a task to declare.')
+  if (!sessionId) toast('Invited. Letters L1 and L5 are drafted, and each panel member has a task to declare.')
   return true
 }
 
@@ -258,6 +262,8 @@ export function openAssessment(appId: string): boolean {
   if (!app || !staffOnly() || !clearOn(app)) return false
   if (app.state !== 'invited') return refuse('Only an invited application can open for assessment.')
   const r = panelReadiness(app)
+  const ps = slotFor(appId)
+  if (ps && !ps.slot.attendance) return refuse(`Record who attended the pitch in ${ps.session.title} first.`)
   if (r.st.conversationRequired && !app.conversation?.note) return refuse('Record the conversation note first.')
   if (r.undeclared.length) return refuse(`Waiting for a declaration from ${r.undeclared.map(x => nameOf(x.personId)).join(', ')}.`)
   if (!r.quorate) return refuse(`Only ${r.clear.length} panel members are clear. The stage settings need ${r.st.minResponses}. Ask the Council chair to confirm another member.`)
@@ -295,7 +301,7 @@ export function returnToAssessment(appId: string): boolean {
 
 // ---------- letters ----------
 export const LETTER_STATES: Record<LetterCode, FundApplication['state'][]> = {
-  R1: [], L1: ['invited'], L2: ['closed'], L3: ['received', 'screening', 'on_hold', 'invited', 'in_assessment'], L4: ['on_hold'], L5: ['invited'],
+  R1: [], L1: ['invited'], L2: ['closed'], L3: ['received', 'screening', 'on_hold', 'invited', 'in_assessment'], L4: ['on_hold'], L5: ['invited'], L6: ['invited'],
   O1: [], O2: [], O3: [], O4: [], O5: [], W1: ['withdrawn'],
 }
 

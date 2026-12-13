@@ -211,6 +211,21 @@ Staff may close an EOI only for objective failure of a published test (no ABN, n
 
 ---
 
+### 5.6 Pitch sessions and Council meetings
+
+Development and Presentation applicants pitch to a Council panel. Pitches are grouped into **pitch sessions** inside the round's pitch window, so the panel meets once for several pitches.
+
+1. **Invite.** When staff invite an application after screening, they choose a pitch session (or, rarely, a separate time). Letter L1 is drafted and each panel member gets a task to declare.
+2. **Build the session.** Staff add, remove and reorder pitches on the session page (`/fund/pitches/:id`). Times run back to back at the session's minutes per pitch.
+3. **Send invitations.** One action sends letter L6 (pitch session invitation, with the time, place and pitch prompts) to each applicant and a calendar invitation to every panel member in the session.
+4. **Track replies.** Staff record each applicant's reply (confirmed, or asked for another time). Council members accept or decline in the Hub; an open invitation shows on their Tasks.
+5. **Record attendance.** On or after the day, staff record for each pitch whether the applicant attended, which panel members were present, and any access adjustments. A pitch counts once at least `pitch_min_panel` panel members are present (a stage setting, default 2). Going ahead below the minimum needs a recorded reason. Assessment cannot open until attendance is recorded.
+6. **Missed pitch.** A panel member who was not present may still assess, once they confirm in the assessment form that they watched the recording or read the pitch note. The confirmation time is stored on the assessment.
+
+The **Council meeting** follows the pitch sessions. Staff or the Council chair plan it (`/fund/meetings`); the Hub suggests an agenda of applications the panels could not settle (split results, "more information needed", unresolved "Unsure" declarations). Invitations go to every current Council member and the Board liaison; members accept or send an apology. Attendance is recorded after the meeting, with the quorum (more than half of the assessing members) shown. A meeting without a quorum cannot settle recommendations. Past meetings can still be recorded directly.
+
+Tables: `fund.pitch_sessions` (`round_id`, `title`, `date`, `start_time`, `slot_minutes`, `format`, `location`, `recording_available`, `status`, `invited_at`, `held_at`), `fund.pitch_slots` (`session_id`, `application_id`, `starts_at`, `applicant_reply`, `applicant_note`, `applicant_attended`, `panel_present` uuid[], `adjustments`, `below_minimum_reason`, `recorded_at`, `recorded_by`), `fund.invitation_replies` (`context` (`pitch_session`, `council_meeting`), `context_id`, `person_id`, `reply`). `fund.assessments` gains `missed_pitch_attested_at`; `fund.council_meetings` gains `status`, `start_time`, `location`, `invited_at` and an agenda table.
+
 ## 6. Conflicts of interest
 
 ### 6.1 Per-submission declaration (everyone)

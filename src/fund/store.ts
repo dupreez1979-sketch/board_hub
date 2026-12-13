@@ -8,10 +8,11 @@ import * as seed from './seed'
 import { eligibilityTests } from './seed'
 import { OUTCOME_CODES, conversationName, fillTemplate, templateFor } from './letters'
 import { get as getBoard, resetHooks, toast, useStore } from '../store'
-import { fmtDate, fullName, nowISO, todayISO, uid } from '../lib'
+import { fmtDate, fmtTime, fullName, nowISO, todayISO, uid } from '../lib'
+import { missedPitch, needsPitchSlot, sessionNeedsAttendance, suggestedAgenda } from './pitch'
 import type { Person } from '../types'
 import type {
-  Acknowledgement, Assessment, Assignment, BoardSubmissionDraft, ConflictCategory, ConflictDeclaration, Contact, CouncilMeeting, CriteriaSet, DecisionBatch,
+  Acknowledgement, Assessment, Assignment, BoardSubmissionDraft, ConflictCategory, ConflictDeclaration, Contact, CouncilMeeting, PitchSession, CriteriaSet, DecisionBatch,
   DecisionOutcome, DeclChoice, Envelope, Exclusion, FundApplication, FundAuditEntry, FundCapName, FundDecision, FundPerson, FundRole, FundRoleGrant, FundStage,
   FundTask, FundedProject, IntakeDeclaration, IntakeSubmission, InterestConfirmation, LibraryDoc, Module, ModuleGrant, Organisation, Recommendation,
   RecommendationKind, RegisterEntry, Round, RuleResult, SettingsChange, StageSettings, StandingInterest, FundLetter, LetterCode,
@@ -47,6 +48,7 @@ export interface FundState {
   library: LibraryDoc[]
   acknowledgements: Acknowledgement[]
   councilMeetings: CouncilMeeting[]
+  pitchSessions: PitchSession[]
   audit: FundAuditEntry[]
   letters: FundLetter[]
   eligibilityDeclarations: EligibilityDeclaration[]
@@ -60,11 +62,11 @@ const initialFund = (): FundState => structuredClone({
   intake: seed.intake, intakeDeclarations: seed.intakeDeclarations, assignments: seed.assignments, declarations: seed.declarations, exclusions: seed.exclusions,
   assessments: seed.assessments, recommendations: seed.recommendations, boardDrafts: seed.boardDrafts, batches: seed.batches, decisions: seed.decisions,
   register: seed.register, fundedProjects: seed.fundedProjects, library: seed.library, acknowledgements: seed.acknowledgements,
-  councilMeetings: seed.councilMeetings, audit: seed.audit, letters: seed.letters,
+  councilMeetings: seed.councilMeetings, pitchSessions: seed.pitchSessions, audit: seed.audit, letters: seed.letters,
   eligibilityDeclarations: seed.eligibilityDeclarations, accessRequests: seed.accessRequests,
 })
 
-export const useFund = create<FundState>()(persist(() => initialFund(), { name: 'board-hub-fund-prototype-v4' }))
+export const useFund = create<FundState>()(persist(() => initialFund(), { name: 'board-hub-fund-prototype-v5' }))
 export const mutateFund = (fn: (s: FundState) => void) => useFund.setState(produce(fn) as (s: FundState) => FundState)
 export const getFund = () => useFund.getState()
 export const resetFund = () => useFund.setState(initialFund())
@@ -479,7 +481,7 @@ export function loadIntake(intakeId: string, action: 'accept' | 'discard', opts:
 }
 
 /** Save or submit the current user's assessment. Submitted assessments are locked. */
-export function assess(appId: string, patch: Partial<Pick<Assessment, 'seedView' | 'scores' | 'overallView' | 'comment' | 'applicantFeedback'>>, submit = false): boolean {
+export function assess(appId: string, patch: Partial<Pick<Assessment, 'seedView' | 'scores' | 'overallView' | 'comment' | 'applicantFeedback' | 'missedPitchAttestedAt'>>, submit = false): boolean {
   const me = meId(), f = getFund(), app = findApp(appId, f)
   if (!app) return false
   if (!fundCan(me, 'council', f) || !isAssigned(me, appId, f)) return refuse('Only assigned Council members assess.')
@@ -498,6 +500,7 @@ export function assess(appId: string, patch: Partial<Pick<Assessment, 'seedView'
       if (!next.overallView) return refuse('Give your overall recommendation.')
     }
     if (!next.comment.trim()) return refuse('Add a comment with your reasons.')
+    if (missedPitch(me, appId, f) && !next.missedPitchAttestedAt) return refuse('You missed the pitch. Confirm you have watched the recording or read the pitch note before submitting.')
     next.status = 'submitted'; next.submittedAt = nowISO()
   }
   mutateFund(s => {
@@ -772,6 +775,14 @@ export function tasksFor(personId: string, f: FundState = getFund(), board: Pers
         detail: `${ap.card.organisationName}. ${STAGE_NAME[ap.stage]}, ${money(ap.amountRequested)}.`, to: `/fund/assess/${ap.id}`, dueOn: a.dueOn })
   })
 
+  // Invitations to pitch sessions and Council meetings
+  if (isCouncil(personId, f)) {
+    f.pitchSessions.filter(s => s.replies[personId] === 'invited' && s.date >= todayISO()).forEach(s => out.push({ id: `rsvp_${s.id}`, kind: 'reply_invite', title: `Reply to the invitation: ${s.title}`,
+      detail: `${fmtDate(s.date)} at ${fmtTime(s.startTime)}. ${s.slots.length} ${s.slots.length === 1 ? 'pitch' : 'pitches'}.`, to: `/fund/pitches/${s.id}`, dueOn: s.date }))
+    f.councilMeetings.filter(m => m.status === 'planned' && m.replies?.[personId] === 'invited' && m.meetingDate >= todayISO()).forEach(m => out.push({ id: `rsvpm_${m.id}`, kind: 'reply_invite',
+      title: `Reply to the invitation: Council meeting, ${fmtDate(m.meetingDate)}`, detail: `${m.startTime ? fmtTime(m.startTime) + '. ' : ''}${m.agenda?.length ?? 0} agenda ${m.agenda?.length === 1 ? 'item' : 'items'}.`, to: '/fund/meetings', dueOn: m.meetingDate }))
+  }
+
   // Council chair: resolve "Unsure" and finalise recommendations
   if (can('councilChair')) {
     f.declarations.filter(d => d.choice === 'unsure' && !d.resolution && d.personId !== personId && !fundCan(d.personId, 'councilChair', f, board)).forEach(d => {
@@ -790,6 +801,12 @@ export function tasksFor(personId: string, f: FundState = getFund(), board: Pers
       detail: `${i.organisationNameGiven}: ${i.projectTitle}. Received ${fmtDate(i.receivedAt.slice(0, 10))}.`, to: `/fund/intake/${i.id}`, dueOn: addBusinessDays(i.receivedAt, 2) }))
     f.applications.filter(a => a.state === 'received' || a.state === 'screening').forEach(a => out.push({ id: `scr_${a.id}`, kind: 'screen', applicationId: a.id, title: `Screen: ${a.card.projectTitle}`,
       detail: `${a.card.organisationName}. Check against the published eligibility tests.`, to: `/fund/applications/${a.id}`, dueOn: a.fitReplyDueOn }))
+    needsPitchSlot(f).forEach(a => out.push({ id: `pitch_${a.id}`, kind: 'schedule_pitch', applicationId: a.id, title: `Give a pitch time: ${a.card.projectTitle}`,
+      detail: `${a.card.organisationName}. Add it to a pitch session so the applicant and panel can be invited.`, to: '/fund/pitches', dueOn: f.rounds.find(r => r.id === a.roundId)?.pitchWindowStart }))
+    f.pitchSessions.filter(sessionNeedsAttendance).forEach(s => out.push({ id: `att_${s.id}`, kind: 'record_attendance', title: `Record who attended: ${s.title}`,
+      detail: `${s.slots.filter(x => !x.attendance).length} ${s.slots.filter(x => !x.attendance).length === 1 ? 'pitch needs' : 'pitches need'} attendance before assessment can open.`, to: `/fund/pitches/${s.id}`, dueOn: s.date }))
+    if (suggestedAgenda(f).length && !f.councilMeetings.some(m => m.status === 'planned' && m.meetingDate >= todayISO()))
+      out.push({ id: 'plan_cm', kind: 'plan_meeting', title: 'Plan a Council meeting', detail: `${suggestedAgenda(f).length} ${suggestedAgenda(f).length === 1 ? 'application needs' : 'applications need'} discussion by the Council.`, to: '/fund/meetings' })
     f.exclusions.filter(e => e.proposed && !e.liftedAt && e.personId !== personId).forEach(e => {
       const ap = app(e.applicationId)
       out.push({ id: `ex_${e.id}`, kind: 'confirm_exclusion', applicationId: ap.id, title: `Confirm a proposed exclusion: ${nameOf(e.personId)}`, detail: `${ap.card.projectTitle}. ${e.matchedOn ?? ''}`, to: `/fund/applications/${ap.id}` })

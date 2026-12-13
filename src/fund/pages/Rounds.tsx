@@ -86,6 +86,18 @@ export function RoundPage() {
         </div>
         <div className="stack">
           <div className="card flush pop"><div className="card-h"><h3>Timeline</h3></div><RoundTimeline r={r} /></div>
+          {r.stages.some(x => x !== 'seed') && (
+            <div className="card flush pop">
+              <div className="card-h"><h3>Pitch sessions</h3><span className="small muted">{fmtDate(r.pitchWindowStart)} to {fmtDate(r.pitchWindowEnd)}</span></div>
+              {f.pitchSessions.filter(x => x.roundId === r.id).sort((a, b) => a.date.localeCompare(b.date)).map(x => (
+                <div key={x.id} className="lrow click" role="link" tabIndex={0} onClick={() => nav(`/fund/pitches/${x.id}`)} onKeyDown={e => e.key === 'Enter' && nav(`/fund/pitches/${x.id}`)}>
+                  <span className="grow small"><span className="bold">{fmtDate(x.date)}</span> {x.title}</span>
+                  <span className="small muted">{x.slots.length} {x.slots.length === 1 ? 'pitch' : 'pitches'}</span>
+                </div>
+              ))}
+              {!f.pitchSessions.some(x => x.roundId === r.id) && <div className="lrow small muted">No pitch sessions yet.</div>}
+            </div>
+          )}
           {staff && (
             <div className="card pop stack tight">
               <h3 style={{ fontSize: 15 }}>Envelope, {env.year}</h3>

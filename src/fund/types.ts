@@ -225,6 +225,8 @@ export interface StageSettings {
   batchTriggerCount?: number
   /** ...or this many business days after the oldest was finalised, whichever comes first. */
   batchTriggerDays?: number
+  /** Development and Presentation: panel members who must be present for a pitch to count. Members who miss it may still assess. */
+  pitchMinPanel?: number
   approvedByRef?: string
 }
 
@@ -245,6 +247,8 @@ export interface Assessment {
   comment: string
   applicantFeedback?: string
   submittedAt?: string
+  /** A member who missed the pitch confirms they watched the recording or read the pitch note before submitting. */
+  missedPitchAttestedAt?: string
 }
 
 export interface RuleResult {
@@ -419,7 +423,7 @@ export interface IntakeSubmission {
   payload: { label: string; value: string }[]
 }
 
-export type LetterCode = 'R1' | 'L1' | 'L2' | 'L3' | 'L4' | 'L5' | 'O1' | 'O2' | 'O3' | 'O4' | 'O5' | 'W1'
+export type LetterCode = 'R1' | 'L1' | 'L2' | 'L3' | 'L4' | 'L5' | 'L6' | 'O1' | 'O2' | 'O3' | 'O4' | 'O5' | 'W1'
 
 /** An applicant letter template. Plain text with merge fields in double braces. */
 export interface LetterTemplate {
@@ -513,11 +517,48 @@ export interface CouncilMeeting {
   /** Short public-safe note of what the meeting covered. */
   notes?: string
   minutesFileName?: string
+  /** Planned meetings: invitations, replies and an agenda built from the applications needing discussion. */
+  status?: 'planned' | 'held'
+  startTime?: string
+  location?: string
+  invitedAt?: string
+  replies?: Record<string, InviteReply>
+  agenda?: { applicationId: string; reason: string }[]
+}
+
+export type InviteReply = 'invited' | 'accepted' | 'declined'
+
+/** One applicant's time in a pitch session. */
+export interface PitchSlot {
+  id: string
+  applicationId: string
+  startsAt: string
+  applicantReply: 'not_sent' | 'sent' | 'confirmed' | 'change_requested'
+  applicantNote?: string
+  attendance?: { panelPresent: string[]; applicantAttended: boolean; adjustments?: string; belowMinimumReason?: string; recordedAt: string; recordedBy: string }
+}
+
+/** A group of pitches, usually in a round's pitch window. The Council meeting follows the pitch sessions. */
+export interface PitchSession {
+  id: string
+  roundId?: string
+  title: string
+  date: string
+  startTime: string
+  slotMinutes: number
+  format: 'online' | 'in_person'
+  location: string
+  recordingAvailable: boolean
+  status: 'planning' | 'invited' | 'held'
+  slots: PitchSlot[]
+  replies: Record<string, InviteReply>
+  invitedAt?: string
+  heldAt?: string
 }
 
 export interface FundAuditEntry { id: string; at: string; actor: string; area: string; text: string; applicationId?: string }
 
-export type TaskKind = 'declare' | 'assess' | 'confirm_interests' | 'acknowledge' | 'load' | 'letter' | 'finalise' | 'mark_ready' | 'resolve_unsure' | 'confirm_exclusion' | 'open_for_voting' | 'screen'
+export type TaskKind = 'declare' | 'assess' | 'confirm_interests' | 'acknowledge' | 'load' | 'letter' | 'finalise' | 'mark_ready' | 'resolve_unsure' | 'confirm_exclusion' | 'open_for_voting' | 'screen' | 'schedule_pitch' | 'reply_invite' | 'record_attendance' | 'plan_meeting'
 
 /** Tasks are worked out from the data, so they are always in step with it. */
 export interface FundTask {

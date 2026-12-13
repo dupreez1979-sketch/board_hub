@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import {
-  BookOpen, CalendarRange, ChevronDown, ClipboardCheck, Files, FolderKanban, Home, Inbox, Landmark, ListChecks, Scale, Search, Send, Settings as Cog,
+  BookOpen, CalendarRange, ChevronDown, ClipboardCheck, Files, FolderKanban, Home, Inbox, Landmark, ListChecks, Mic, Scale, Search, Send, Settings as Cog,
   ShieldCheck, UserRound, Users,
 } from 'lucide-react'
 import { mutate, useStore } from '../store'
@@ -29,6 +29,7 @@ import RegisterPage from './pages/Register'
 import { ProjectPage, ProjectsList } from './pages/Projects'
 import LibraryPage from './pages/Library'
 import MeetingsPage from './pages/Meetings'
+import { PitchSessionPage, PitchSessionsList } from './pages/Pitches'
 import MePage from './pages/Me'
 import PeoplePage from './pages/People'
 // Build step 4: settings
@@ -110,6 +111,7 @@ export default function FundShell() {
   const toAssess = tasks.filter(t => t.kind === 'assess' || t.kind === 'declare').length
   const acks = council || liaison ? missingAcks(id, f).length : 0
   const readyForBoard = f.boardDrafts.filter(d => (staff && d.status === 'draft') || (bridge && d.status === 'ready')).length
+  const pitchBadge = tasks.filter(t => t.to?.startsWith('/fund/pitches')).length
   const roleLabel = fundRolesOf(id, f).map(r => ROLE_LABEL[r]).join(', ')
 
   const L = ({ to, icon: I, children, badge, end }: { to: string; icon: typeof Users; children: string; badge?: number; end?: boolean }) =>
@@ -131,6 +133,7 @@ export default function FundShell() {
           {(staff || chair || liaison) && <L to="/fund/applications" icon={Files}>Applications</L>}
           {council && <L to="/fund/assess" icon={ClipboardCheck} badge={toAssess}>My assessments</L>}
           {(staff || bridge) && <L to="/fund/board" icon={Send} badge={readyForBoard}>Board submissions</L>}
+          {(staff || council) && <L to="/fund/pitches" icon={Mic} badge={pitchBadge}>Pitch sessions</L>}
           <L to="/fund/rounds" icon={CalendarRange}>Rounds</L>
           <hr />
           <L to="/fund/register" icon={Scale}>Register</L>
@@ -175,6 +178,8 @@ export default function FundShell() {
             <Route path="projects" element={<ProjectsList />} />
             <Route path="projects/:id" element={<ProjectPage />} />
             <Route path="library" element={<LibraryPage />} />
+            <Route path="pitches" element={<PitchSessionsList />} />
+            <Route path="pitches/:id" element={<PitchSessionPage />} />
             <Route path="meetings" element={<MeetingsPage />} />
             <Route path="me" element={<MePage />} />
             <Route path="people" element={<PeoplePage />} />

@@ -225,6 +225,7 @@ function StageView({ st }: { st: StageSettings }) {
             <div className="k">Deadlines</div><div>Assessment within {r.responseDays} business days; fit reply within {r.replyTargetDays} business days of loading</div>
             <div className="k">Amounts</div><div>{money(r.minAmount)} to {money(r.maxAmount)}</div>
             <div className="k">Conversation</div><div>{r.conversationRequired ? 'Required' : 'Not required'}</div>
+            {r.stage !== 'seed' && <><div className="k">Pitch panel</div><div>A pitch counts with at least {r.pitchMinPanel ?? 2} panel members present. A member who missed it may assess after watching the recording or reading the note.</div></>}
             <div className="k">Fast route</div><div>{r.fastRouteEligible ? `Eligible up to ${money(r.fastRouteMaxAmount ?? 0)}${r.stage === 'presentation' ? ', when it follows a Fund-supported Development grant' : ''}` : 'Not eligible. Goes to a Board meeting.'}</div>
             {r.stage === 'seed' && <><div className="k">Seed batches</div><div>{batchRuleWords(r.batchTriggerCount ?? 3, r.batchTriggerDays ?? 10)}</div></>}
             <div className="k">Members see others before submitting</div><div>{r.seeOthersBeforeSubmit ? 'Yes' : 'No'}</div>
@@ -267,6 +268,7 @@ function StageView({ st }: { st: StageSettings }) {
           {num('maxAmount', 'Highest amount ($)')}
         </div>
         <Check checked={d.conversationRequired} onChange={v => set({ conversationRequired: v })}>A conversation (chat or pitch) is required</Check>
+        {d.stage !== 'seed' && <div className="grid2">{num('pitchMinPanel', 'Panel members needed at a pitch', 'For example 2. A member who misses the pitch may still assess after watching the recording or reading the note.')}</div>}
         <Field label="Pitch prompts" hint="One per line. Sent to the applicant before the conversation.">
           <textarea rows={3} value={d.pitchPrompts.join('\n')} onChange={e => set({ pitchPrompts: e.target.value.split('\n') })} />
         </Field>

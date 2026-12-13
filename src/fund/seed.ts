@@ -5,7 +5,7 @@ import type {
   Acknowledgement, Assessment, Assignment, BoardSubmissionDraft, ConflictDeclaration, Contact, CouncilMeeting, CriteriaSet, Criterion, DecisionBatch,
   EligibilityCheck, EligibilityTest, Envelope, Exclusion, FundApplication, FundAuditEntry, FundDecision, FundPerson, FundRoleGrant, FundedProject,
   IntakeDeclaration, IntakeSubmission, InterestConfirmation, LibraryDoc, ModuleGrant, Organisation, Recommendation, RegisterEntry, Round, SettingsChange,
-  StageSettings, StandingInterest, FundLetter, LetterCode, EligibilityDeclaration, AccessRequest,
+  StageSettings, StandingInterest, PitchSession, PitchSlot, FundLetter, LetterCode, EligibilityDeclaration, AccessRequest,
 } from './types'
 import { conversationName, fillTemplate, templateFor } from './letters'
 import { fmtDate } from '../lib'
@@ -116,10 +116,10 @@ export const stageSettings: StageSettings[] = [
     conversationRequired: true, pitchPrompts: ['What is the idea and who is it for?', 'What will the Seed grant let you find out?'], replyTargetDays: 15, fastRouteEligible: true, fastRouteMaxAmount: 20000, batchTriggerCount: 3, batchTriggerDays: 10 },
   { ...settingsBase, id: 'ss_dev_v1', stage: 'development', method: 'scored', assessorsAssigned: 3, minResponses: 3, recommendationRule: { kind: 'average', minAverage: 3.5, minCriterion: 2 }, splitHandling: 'council_meeting',
     responseDays: 15, minAmount: 20000, maxAmount: 80000, conversationRequired: true, pitchPrompts: ['Show us where the work is now.', 'What will development change?', 'Who are your partners?'], replyTargetDays: 15,
-    fastRouteEligible: false },
+    fastRouteEligible: false, pitchMinPanel: 2 },
   { ...settingsBase, id: 'ss_pres_v1', stage: 'presentation', method: 'scored', assessorsAssigned: 3, minResponses: 2, recommendationRule: { kind: 'average', minAverage: 3.5, minCriterion: 2 }, splitHandling: 'council_meeting',
     responseDays: 15, minAmount: 10000, maxAmount: 100000, conversationRequired: true, pitchPrompts: ['Where will the work be presented and for whom?', 'How will children with less access get to see it?'], replyTargetDays: 15,
-    fastRouteEligible: true, fastRouteMaxAmount: 20000 },
+    fastRouteEligible: true, fastRouteMaxAmount: 20000, pitchMinPanel: 2 },
 ]
 
 export const settingsChanges: SettingsChange[] = [
@@ -211,7 +211,7 @@ export const applications: FundApplication[] = [
     amountRequested: 60000, state: 'invited', roundId: 'r_2027_1', route: 'meeting', criteriaSetId: 'cs_v1', stageSettingsId: 'ss_dev_v1', receivedAt: '2026-11-20', fitReplyDueOn: '2026-12-11',
     assignedOfficerId: 'f_priya',
     card: { organisationName: 'Saltbush Puppetry Ltd', projectTitle: 'Under the Red Gum', keyPeople: ['Callum Rees (artistic director)', 'Aunty June Marlow (cultural adviser)'], partnerNames: ['Riverbend Arts Centre', 'Murray Bridge Primary School'], cardVersion: 1 },
-    conversation: { type: 'pitch', scheduledAt: '2027-03-17T14:00:00', staffLeadId: 'f_priya' },
+    conversation: { type: 'pitch', scheduledAt: '2027-03-15T10:00:00', staffLeadId: 'f_priya' },
     eligibility: allPass('f_priya'),
     events: [ev('2026-11-20T16:40:00', 'system', 'Expression of interest received through the online form', 'received'), ev('2026-11-23T10:15:00', 'f_priya', 'Loaded and moved to screening', 'screening'),
       ev('2026-12-08T13:00:00', 'f_priya', 'Passed screening. Fit reply sent and pitch booked for Round 1, 2027. Panel assigned.', 'invited'),
@@ -235,7 +235,7 @@ export const applications: FundApplication[] = [
     amountRequested: 45000, state: 'in_assessment', roundId: 'r_2027_1', route: 'meeting', criteriaSetId: 'cs_v1', stageSettingsId: 'ss_dev_v1', receivedAt: '2026-10-21', fitReplyDueOn: '2026-11-11',
     assignedOfficerId: 'f_priya',
     card: { organisationName: 'Bright Hollow Productions Pty Ltd', projectTitle: 'Clockwork Garden', keyPeople: ['Sam Trevelyan (creative producer)', 'Odette Vance (engineer and designer)'], partnerNames: ['Southern Lights Festival'], cardVersion: 1 },
-    conversation: { type: 'pitch', scheduledAt: '2026-11-26T15:00:00', heldAt: '2026-11-26T15:00:00', staffLeadId: 'f_priya', note: 'Sam showed prototypes of two mechanisms. The test season venue is not confirmed. Commercial company: profits from later seasons go to shareholders.' },
+    conversation: { type: 'pitch', scheduledAt: '2026-11-24T13:30:00', heldAt: '2026-11-24T13:30:00', staffLeadId: 'f_priya', note: 'Sam showed prototypes of two mechanisms. The test season venue is not confirmed. Commercial company: profits from later seasons go to shareholders.' },
     eligibility: allPass('f_priya'),
     events: [ev('2026-10-21T12:00:00', 'system', 'Expression of interest received through the online form', 'received'), ev('2026-10-22T09:30:00', 'f_priya', 'Loaded and moved to screening', 'screening'),
       ev('2026-11-05T11:00:00', 'f_priya', 'Passed screening. Pitch booked. Panel assigned.', 'invited'), ev('2026-11-27T09:00:00', 'f_priya', 'Conversation note recorded. Assessment opened.', 'in_assessment')],
@@ -308,7 +308,7 @@ export const applications: FundApplication[] = [
     amountRequested: 65000, state: 'in_assessment', roundId: 'r_2027_1', route: 'meeting', criteriaSetId: 'cs_v1', stageSettingsId: 'ss_pres_v1', receivedAt: '2026-10-08', fitReplyDueOn: '2026-10-29',
     assignedOfficerId: 'f_priya',
     card: { organisationName: 'Quoll Hill Theatre Company Inc', projectTitle: 'The Quiet Room', keyPeople: ['Hamish Ostrowski (artistic director)', 'Dr Amira Saleh (access consultant)'], partnerNames: ['Bunbury Regional Entertainment Centre'], cardVersion: 1 },
-    conversation: { type: 'pitch', scheduledAt: '2026-11-12T11:00:00', heldAt: '2026-11-12T11:00:00', staffLeadId: 'f_priya', note: 'Hamish and Dr Saleh described the relaxed format and the family preparation pack. Bunbury has confirmed eight dates; Perth venue in negotiation.' },
+    conversation: { type: 'pitch', scheduledAt: '2026-11-12T13:00:00', heldAt: '2026-11-12T13:00:00', staffLeadId: 'f_priya', note: 'Hamish and Dr Saleh described the relaxed format and the family preparation pack. Bunbury has confirmed eight dates; Perth venue in negotiation.' },
     eligibility: allPass('f_priya'),
     events: [ev('2026-10-08T14:00:00', 'system', 'Expression of interest received through the online form', 'received'), ev('2026-10-09T09:30:00', 'f_priya', 'Loaded and moved to screening', 'screening'),
       ev('2026-10-20T11:00:00', 'f_priya', 'Passed screening. Pitch booked. Panel assigned.', 'invited'), ev('2026-11-13T09:00:00', 'f_priya', 'Conversation note recorded. Assessment opened.', 'in_assessment')],
@@ -320,7 +320,7 @@ export const applications: FundApplication[] = [
     amountRequested: 40000, state: 'in_assessment', roundId: 'r_2027_1', route: 'meeting', criteriaSetId: 'cs_v1', stageSettingsId: 'ss_dev_v1', receivedAt: '2026-10-02', fitReplyDueOn: '2026-10-23',
     assignedOfficerId: 'f_priya',
     card: { organisationName: 'Gecko Lane Productions Inc', projectTitle: 'Night Market', keyPeople: ['Lani Fernandes (writer and composer)', 'Tom Haddad (director)'], partnerNames: ['Palmerston Youth Hub'], cardVersion: 1 },
-    conversation: { type: 'pitch', scheduledAt: '2026-11-10T15:00:00', heldAt: '2026-11-10T15:00:00', staffLeadId: 'f_priya', note: 'Lani played two songs from the work. The showing is planned for one community centre only; touring is not yet planned.' },
+    conversation: { type: 'pitch', scheduledAt: '2026-11-12T13:30:00', heldAt: '2026-11-12T13:30:00', staffLeadId: 'f_priya', note: 'Lani played two songs from the work. The showing is planned for one community centre only; touring is not yet planned.' },
     eligibility: allPass('f_priya'),
     events: [ev('2026-10-02T16:10:00', 'system', 'Expression of interest received through the online form', 'received'), ev('2026-10-05T10:00:00', 'f_priya', 'Loaded and moved to screening', 'screening'),
       ev('2026-10-14T13:00:00', 'f_priya', 'Passed screening. Pitch booked. Panel assigned.', 'invited'), ev('2026-11-11T09:00:00', 'f_priya', 'Conversation note recorded. Assessment opened.', 'in_assessment')],
@@ -484,7 +484,7 @@ export const assessments: Assessment[] = [
     submittedAt: ['2026-12-02T19:00:00', '2026-12-03T08:30:00', '2026-12-04T21:00:00'][i],
   })),
   { id: 'asm_b_ada', applicationId: 'a_bright', assessorId: 'f_ada', criteriaSetId: 'cs_v1', stageSettingsId: 'ss_dev_v1', status: 'submitted', overallView: 'recommend', scores: v1Scores(5, 4, 2, 3, 3),
-    comment: 'Highly original. Reach is limited to a single shopping centre season.', submittedAt: '2026-12-06T14:00:00' },
+    comment: 'Highly original. Reach is limited to a single shopping centre season.', submittedAt: '2026-12-06T14:00:00', missedPitchAttestedAt: '2026-12-06T13:55:00' },
   // full applications
   ...([['a_mallee', 'f_tomas', [4, 4, 5, 3, 3], 'recommend', 'A strong idea with real school partnerships. The budget for puppet making looks light.', '2026-12-03T10:00:00'],
     ['a_mallee', 'f_lewis', [4, 5, 5, 4, 3], 'recommend', 'Reaches children in small towns with little access to theatre. Clear plan.', '2026-12-05T08:30:00'],
@@ -620,8 +620,34 @@ export const councilMeetings: CouncilMeeting[] = [
     notes: 'Moderation meeting for the pilot round. Two requests moderated and sent to the Board for its meeting of 19 August 2026.', minutesFileName: 'Council minutes 6 August 2026 (signed).pdf' },
   { id: 'cm_2026_11', meetingDate: '2026-11-26', attendees: ['f_tomas', 'f_ada', 'f_lewis', 'p_d2'], apologies: ['f_hana'], applicationsDiscussed: ['a_paperboat'], signedByChairAt: '2026-12-01T10:00:00',
     notes: 'Ordinary meeting. Moderated one Presentation request. Noted the criteria version 2 draft for the Board.', minutesFileName: 'Council minutes 26 November 2026 (signed).pdf' },
-  { id: 'cm_2027_04', meetingDate: '2027-04-08', roundId: 'r_2027_1', attendees: ['f_tomas', 'f_ada', 'f_lewis', 'f_hana', 'p_d2'], apologies: [], applicationsDiscussed: ['a_saltbush', 'a_bright'],
-    notes: 'Moderation meeting for Round 1, 2027.' },
+  { id: 'cm_2027_04', meetingDate: '2027-04-08', roundId: 'r_2027_1', attendees: ['f_tomas', 'f_ada', 'f_lewis', 'f_hana', 'p_d2'], apologies: [], applicationsDiscussed: ['a_gecko', 'a_bright'],
+    notes: 'Moderation meeting for Round 1, 2027, after the pitch sessions.', status: 'planned', startTime: '17:30', location: 'Online (video link in the calendar invitation)',
+    invitedAt: '2026-12-10T09:00:00', replies: { f_tomas: 'accepted', f_ada: 'invited', f_lewis: 'accepted', f_hana: 'declined', p_d2: 'accepted' },
+    agenda: [{ applicationId: 'a_gecko', reason: 'Split result: the panel did not agree' }, { applicationId: 'a_bright', reason: 'A panel member is unsure about a conflict' }] },
+]
+
+// ---------- pitch sessions ----------
+const slot = (id: string, applicationId: string, startsAt: string, applicantReply: PitchSlot['applicantReply'], attendance?: PitchSlot['attendance']): PitchSlot => ({ id, applicationId, startsAt, applicantReply, attendance })
+const att = (panelPresent: string[], at: string, adjustments?: string): PitchSlot['attendance'] => ({ panelPresent, applicantAttended: true, adjustments, recordedAt: at, recordedBy: 'f_priya' })
+export const pitchSessions: PitchSession[] = [
+  { id: 'ps_2026_10', roundId: 'r_2027_1', title: 'Pitch session, 29 October 2026', date: '2026-10-29', startTime: '10:00', slotMinutes: 30, format: 'online', location: 'Video call', recordingAvailable: true,
+    status: 'held', invitedAt: '2026-10-12T10:00:00', heldAt: '2026-10-29T11:00:00', replies: { f_tomas: 'accepted', f_ada: 'accepted', f_hana: 'accepted' },
+    slots: [slot('sl_kb', 'a_kookaburra', '2026-10-29T10:00:00', 'confirmed', att(['f_tomas', 'f_ada', 'f_hana'], '2026-10-29T12:00:00'))] },
+  { id: 'ps_2026_11a', roundId: 'r_2027_1', title: 'Pitch session, 12 November 2026', date: '2026-11-12', startTime: '13:00', slotMinutes: 30, format: 'in_person', location: 'Initiative office, Level 2, 1 Harbour Street, Sydney', recordingAvailable: true,
+    status: 'held', invitedAt: '2026-10-21T10:00:00', heldAt: '2026-11-12T14:00:00', replies: { f_tomas: 'accepted', f_ada: 'accepted', f_lewis: 'accepted' },
+    slots: [slot('sl_quoll', 'a_quoll', '2026-11-12T13:00:00', 'confirmed', att(['f_tomas', 'f_ada', 'f_lewis'], '2026-11-12T15:00:00', 'Applicant joined by video; access consultant attended.')),
+      slot('sl_gecko', 'a_gecko', '2026-11-12T13:30:00', 'confirmed', att(['f_tomas', 'f_ada', 'f_lewis'], '2026-11-12T15:00:00'))] },
+  { id: 'ps_2026_11b', roundId: 'r_2027_1', title: 'Pitch session, 24 November 2026', date: '2026-11-24', startTime: '13:00', slotMinutes: 30, format: 'online', location: 'Video call', recordingAvailable: true,
+    status: 'held', invitedAt: '2026-11-07T10:00:00', heldAt: '2026-11-24T14:00:00', replies: { f_tomas: 'accepted', f_ada: 'declined', f_lewis: 'accepted' },
+    // Ada missed both pitches. She can still assess once she confirms she has watched the recording or read the note.
+    slots: [slot('sl_mallee', 'a_mallee', '2026-11-24T13:00:00', 'confirmed', att(['f_tomas', 'f_lewis'], '2026-11-24T15:00:00')),
+      slot('sl_bright', 'a_bright', '2026-11-24T13:30:00', 'confirmed', att(['f_tomas', 'f_lewis'], '2026-11-24T15:00:00'))] },
+  { id: 'ps_2026_12', roundId: 'r_2027_1', title: 'Pitch session, 9 December 2026', date: '2026-12-09', startTime: '10:00', slotMinutes: 30, format: 'online', location: 'Video call', recordingAvailable: true,
+    status: 'invited', invitedAt: '2026-12-02T14:30:00', replies: { f_tomas: 'accepted', f_ada: 'accepted', f_lewis: 'accepted' },
+    slots: [slot('sl_tidal', 'a_tidal', '2026-12-09T10:00:00', 'confirmed')] },
+  { id: 'ps_2027_03', roundId: 'r_2027_1', title: 'Pitch session 1, Round 1 2027', date: '2027-03-15', startTime: '10:00', slotMinutes: 30, format: 'online', location: 'Video call', recordingAvailable: true,
+    status: 'invited', invitedAt: '2026-12-10T10:00:00', replies: { f_tomas: 'accepted', f_ada: 'invited', f_hana: 'accepted' },
+    slots: [slot('sl_saltbush', 'a_saltbush', '2027-03-15T10:00:00', 'sent')] },
 ]
 
 export const audit: FundAuditEntry[] = [

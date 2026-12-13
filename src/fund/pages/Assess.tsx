@@ -8,9 +8,10 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Lock, ShieldCheck } from 'lucide-react'
-import { fmtDate, fmtDateTime } from '../../lib'
+import { fmtDate, fmtDateTime, nowISO } from '../../lib'
+import { missedPitch } from '../pitch'
 import { toast, useStore } from '../../store'
-import { Empty, Field, Page, Tag, confirmDialog } from '../../ui'
+import { Check, Empty, Field, Page, Tag, confirmDialog } from '../../ui'
 import type { Assessment, FundApplication, SeedView } from '../types'
 import { ApplicationGate, NotAvailable } from '../DeclarationGate'
 import {
@@ -167,13 +168,14 @@ function AssessBody({ app }: { app: FundApplication }) {
   const submitted = mine?.status === 'submitted'
   const open = app.state === 'in_assessment' && !submitted
   const myDecl = f.declarations.filter(d => d.applicationId === app.id && d.personId === me).sort((a, b) => b.attestedAt.localeCompare(a.attestedAt))[0]
-  const [form, setForm] = useState<Pick<Assessment, 'seedView' | 'scores' | 'overallView' | 'comment' | 'applicantFeedback'>>({
-    seedView: mine?.seedView, scores: mine?.scores ?? {}, overallView: mine?.overallView, comment: mine?.comment ?? '', applicantFeedback: mine?.applicantFeedback ?? '',
+  const missed = missedPitch(me, app.id, f)
+  const [form, setForm] = useState<Pick<Assessment, 'seedView' | 'scores' | 'overallView' | 'comment' | 'applicantFeedback' | 'missedPitchAttestedAt'>>({
+    missedPitchAttestedAt: mine?.missedPitchAttestedAt, seedView: mine?.seedView, scores: mine?.scores ?? {}, overallView: mine?.overallView, comment: mine?.comment ?? '', applicantFeedback: mine?.applicantFeedback ?? '',
   })
   const scored = st.method === 'scored'
   const scoredCount = crit.filter(c => form.scores[c.id]?.score).length
   const avg = scoredCount ? Math.round((crit.reduce((t, c) => t + (form.scores[c.id]?.score ?? 0), 0) / scoredCount) * 10) / 10 : undefined
-  const complete = scored ? scoredCount === crit.length && !!form.overallView && !!form.comment.trim() : !!form.seedView && !!form.comment.trim()
+  const complete = (scored ? scoredCount === crit.length && !!form.overallView && !!form.comment.trim() : !!form.seedView && !!form.comment.trim()) && (!missed || !!form.missedPitchAttestedAt)
   const setScore = (cid: string, patch: Partial<{ score: number; comment: string }>) =>
     setForm({ ...form, scores: { ...form.scores, [cid]: { ...{ score: 0, comment: '' }, ...form.scores[cid], ...patch } } })
   const save = () => { if (assess(app.id, form)) toast('Draft saved. Only you can see it.') }
@@ -195,6 +197,14 @@ function AssessBody({ app }: { app: FundApplication }) {
         <div className="stack">
           {!submitted && app.state !== 'in_assessment' && (
             <div className="card pop"><Empty title="Assessment is not open yet">{app.state === 'invited' ? 'Assessment opens once the conversation note is recorded and enough of the panel has declared no conflict.' : 'This application is no longer open for assessment.'}</Empty></div>
+          )}
+          {open && missed && (
+            <div className="card pop stack tight">
+              <div className="alert warn small">You were not at this pitch ({missed.session.title}, {fmtDate(missed.session.date)}). You can still assess it once you have caught up.</div>
+              <Check checked={!!form.missedPitchAttestedAt} onChange={v => setForm({ ...form, missedPitchAttestedAt: v ? nowISO() : undefined })}>
+                I have {missed.session.recordingAvailable ? 'watched the recording of the pitch or ' : ''}read the pitch note in full
+              </Check>
+            </div>
           )}
           {open && !scored && <SeedForm form={form} setForm={setForm} />}
           {open && scored && (

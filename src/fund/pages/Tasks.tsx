@@ -7,6 +7,7 @@ import { useTasks } from '../store'
 export const TASK_KIND_LABEL: Record<TaskKind, string> = {
   declare: 'Declare', assess: 'Assess', confirm_interests: 'Interests', acknowledge: 'Acknowledge', load: 'Intake', letter: 'Letter', finalise: 'Recommendation',
   mark_ready: 'Board submission', resolve_unsure: 'Conflict', confirm_exclusion: 'Conflict', open_for_voting: 'Send to the Board', screen: 'Screening',
+  schedule_pitch: 'Pitch session', reply_invite: 'Invitation', record_attendance: 'Pitch session', plan_meeting: 'Council meeting',
 }
 
 export function TaskRow({ t }: { t: FundTask }) {

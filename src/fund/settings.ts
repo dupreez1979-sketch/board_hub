@@ -172,6 +172,7 @@ export function validateStage(st: StageSettings): string | undefined {
   if (st.fastRouteEligible && (!st.fastRouteMaxAmount || st.fastRouteMaxAmount > st.maxAmount)) return 'Set a fast route limit no higher than the highest amount.'
   if (st.responseDays < 1 || st.replyTargetDays < 1) return 'Deadlines must be at least one business day.'
   if (st.stage === 'seed' && ((st.batchTriggerCount ?? 3) < 1 || (st.batchTriggerDays ?? 10) < 1)) return 'A Seed batch needs at least one recommendation and at least one business day.'
+  if (st.stage !== 'seed' && ((st.pitchMinPanel ?? 2) < 1 || (st.pitchMinPanel ?? 2) > st.assessorsAssigned)) return 'Panel members needed at a pitch must be between 1 and the number of assessors assigned.'
   return undefined
 }
 
@@ -180,6 +181,7 @@ const FIELD_LABEL: Partial<Record<keyof StageSettings, string>> = {
   replyTargetDays: 'fit reply target (business days)', minAmount: 'lowest amount', maxAmount: 'highest amount', conversationRequired: 'conversation required',
   fastRouteEligible: 'fast route', fastRouteMaxAmount: 'fast route limit', seeOthersBeforeSubmit: 'members see others before submitting', pitchPrompts: 'pitch prompts',
   batchTriggerCount: 'Seed batch: final recommendations', batchTriggerDays: 'Seed batch: business days after the oldest',
+  pitchMinPanel: 'panel members needed at a pitch',
 }
 const show = (v: unknown) => Array.isArray(v) ? v.join(' | ') : typeof v === 'boolean' ? (v ? 'Yes' : 'No') : v === undefined || v === '' ? 'None' : String(v)
 export const ruleWords = (st: StageSettings) => st.recommendationRule.kind === 'counts' ? `At least ${st.recommendationRule.minRecommend} recommend`

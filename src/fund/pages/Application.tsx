@@ -22,6 +22,7 @@ import {
   LETTER_STATES, addPanelMember, closeIneligible, discardLetter, draftLetter, invite, openAssessment, panelReadiness, putOnHold, recordConversation, resume, returnToAssessment,
   sendLetter, setCheck, startScreening, updateLetter, withdraw,
 } from '../workflow'
+import { missedPitch, slotFor } from '../pitch'
 
 type TabId = 'summary' | 'eligibility' | 'conversation' | 'declarations' | 'assessments' | 'recommendation' | 'board' | 'letters' | 'history'
 const ALL_TABS: { id: TabId; label: string; staffOnly?: boolean }[] = [
@@ -224,8 +225,12 @@ function EligibilityTab({ app }: { app: FundApplication }) {
 }
 
 function ConversationTab({ app, staff }: { app: FundApplication; staff: boolean }) {
+  const f = useFund()
+  const nav = useNavigate()
   const st = settingsFor(app)
   const c = app.conversation
+  const slot = slotFor(app.id, f)
+  const missed = app.stage === 'seed' ? [] : f.assignments.filter(a => a.applicationId === app.id && missedPitch(a.personId, app.id, f)).map(a => a.personId)
   const [note, setNote] = useState(c?.note ?? '')
   const canWrite = staff && ['invited', 'in_assessment'].includes(app.state)
   return (
@@ -233,6 +238,10 @@ function ConversationTab({ app, staff }: { app: FundApplication; staff: boolean 
       <div className="card flush pop">
         <div className="card-h"><h3>{app.stage === 'seed' ? 'Seed chat with Fund staff' : 'Pitch to a Council panel'}</h3></div>
         <KV rows={[
+          ...(slot ? [['Pitch session', <a href="#" onClick={e => { e.preventDefault(); nav(`/fund/pitches/${slot.session.id}`) }}>{slot.session.title}</a>] as [string, ReactNode],
+            ['Applicant', slot.slot.applicantReply === 'confirmed' ? 'Confirmed' : slot.slot.applicantReply === 'not_sent' ? 'Not invited yet' : slot.slot.applicantReply === 'sent' ? 'Invited, no reply yet' : 'Asked for another time'] as [string, ReactNode],
+            ['Panel present', slot.slot.attendance ? (slot.slot.attendance.panelPresent.map(nameOf).join(', ') || 'None') : <span className="muted">Not recorded yet</span>] as [string, ReactNode]] : []),
+          ...(missed.length ? [['Missed the pitch', `${missed.map(nameOf).join(', ')}. They can assess after watching the recording or reading the note.`] as [string, ReactNode]] : []),
           ['Booked for', c?.scheduledAt ? fmtDateTime(c.scheduledAt) : <span className="muted">Not booked</span>], ['Held', c?.heldAt ? fmtDateTime(c.heldAt) : <span className="muted">Not yet</span>],
           ['Staff lead', c?.staffLeadId ? nameOf(c.staffLeadId) : <span className="muted">None</span>], ['Required by the stage settings', st.conversationRequired ? 'Yes' : 'No'],
         ]} />
@@ -601,11 +610,22 @@ function InviteModal({ app, onClose }: { app: FundApplication; onClose: () => vo
   const ordered = council.filter(p => !excluded(p)).sort((a, b) => Number(!!matchFor(a)) - Number(!!matchFor(b)) || Number(fundCan(b, 'councilChair', f)) - Number(fundCan(a, 'councilChair', f)))
   const [panel, setPanel] = useState<string[]>(ordered.filter(p => !matchFor(p) && (app.stage !== 'seed' || !fundCan(p, 'councilChair', f))).slice(0, st.assessorsAssigned))
   const [when, setWhen] = useState('')
+  const seed = app.stage === 'seed'
+  const sessions = f.pitchSessions.filter(s => s.status !== 'held' && s.date >= todayISO()).sort((a, b) => a.date.localeCompare(b.date))
+  const [sessionId, setSessionId] = useState(seed ? '' : sessions[0]?.id ?? '')
   return (
-    <Modal title="Invite to conversation and assign the panel" onClose={onClose} wide
-      footer={<><button className="btn ghost small" onClick={onClose}>Cancel</button><button className="btn small" onClick={() => invite(app.id, when, panel) && onClose()}>Invite</button></>}>
+    <Modal title={seed ? 'Invite to a Seed chat and assign the panel' : 'Invite to pitch and assign the panel'} onClose={onClose} wide
+      footer={<><button className="btn ghost small" onClick={onClose}>Cancel</button><button className="btn small" onClick={() => invite(app.id, sessionId ? '' : when, panel, sessionId || undefined) && onClose()}>Invite</button></>}>
       <div className="stack">
-        <Field label={app.stage === 'seed' ? 'Seed chat with Fund staff' : 'Pitch to the Council panel'}><input type="datetime-local" value={when} onChange={e => setWhen(e.target.value)} /></Field>
+        {!seed && (
+          <Field label="Pitch to the Council panel" hint="Pitches are grouped into pitch sessions. The applicant and panel are invited from the session page.">
+            <select value={sessionId} onChange={e => setSessionId(e.target.value)}>
+              {sessions.map(s => <option key={s.id} value={s.id}>{s.title}: {fmtDate(s.date)}, {s.slots.length} {s.slots.length === 1 ? 'pitch' : 'pitches'} so far</option>)}
+              <option value="">A separate time, outside a pitch session</option>
+            </select>
+          </Field>
+        )}
+        {(seed || !sessionId) && <Field label={seed ? 'Seed chat with Fund staff' : 'Separate pitch time'}><input type="datetime-local" value={when} onChange={e => setWhen(e.target.value)} /></Field>}
         <div>
           <div className="label" style={{ marginBottom: 6 }}>Panel ({panel.length} chosen; {STAGE_NAME[app.stage]} settings ask for {st.assessorsAssigned}, at least {st.minResponses} must respond)</div>
           <div className="stack tight">
@@ -621,7 +641,9 @@ function InviteModal({ app, onClose }: { app: FundApplication; onClose: () => vo
             })}
           </div>
         </div>
-        <div className="small muted">Inviting drafts letters L1 (fit reply) and L5 (booking), and gives each panel member a task to declare. The Council chair confirms the panel.</div>
+        <div className="small muted">{sessionId
+          ? 'Inviting drafts letter L1 (fit reply), adds the pitch to the session and gives each panel member a task to declare. Letter L6 (pitch invitation) goes out when you send the session invitations.'
+          : 'Inviting drafts letters L1 (fit reply) and L5 (booking), and gives each panel member a task to declare. The Council chair confirms the panel.'}</div>
       </div>
     </Modal>
   )

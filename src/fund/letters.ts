@@ -61,6 +61,21 @@ Your {{conversation}} for "{{project_title}}" is booked for {{conversation_time}
 Let us know if you need any access support or adjustments for the conversation.
 
 ${SIGN}` },
+  { code: 'L6', version: 1, name: 'Pitch session invitation', approvedBy: 'p_ceo', subject: 'Your pitch to the Council ({{reference}})',
+    body: `Dear {{contact_first_name}},
+
+You are invited to pitch "{{project_title}}" to a panel of the Children's Theatre Advisory Council.
+
+Session: {{session_title}}
+Your time: {{slot_time}} ({{slot_minutes}} minutes, including questions)
+Where: {{session_where}}
+
+Please come ready to talk to these prompts:
+{{pitch_prompts}}
+
+Please reply to confirm this time, or let us know if you need a different time or any access support or adjustments. A calendar invitation is attached.
+
+${SIGN}` },
   { code: 'O1', version: 1, name: 'Approved', approvedBy: 'p_ceo', subject: 'Outcome of your request ({{reference}})',
     body: `Dear {{contact_first_name}},
 

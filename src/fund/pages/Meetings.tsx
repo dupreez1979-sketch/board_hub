@@ -4,10 +4,13 @@
 // excluded from an application discussed sees a line saying one item is not shown.
 import { useState } from 'react'
 import { Download } from 'lucide-react'
-import { fmtDate, fmtLongDate, todayISO } from '../../lib'
+import { fmtDate, fmtLongDate, fmtTime, todayISO } from '../../lib'
 import { toast } from '../../store'
 import { Check, Empty, Field, Modal, Page, Tag } from '../../ui'
-import type { CouncilMeeting } from '../types'
+import type { CouncilMeeting, InviteReply } from '../types'
+import { meetingQuorum, planCouncilMeeting, recordMeetingAttendance, replyToMeeting, sendMeetingInvites, setAgenda, suggestedAgenda } from '../pitch'
+
+const REPLY: Record<InviteReply, [string, string]> = { invited: ['yellow', 'No reply yet'], accepted: ['teal', 'Accepted'], declined: ['outline', 'Apology'] }
 import {
   confirmInterests, declStatus, findApp, fundCan, fundRolesOf, isCouncil, nameOf, recordCouncilMeeting, signCouncilMinutes, useFund, useFundCan, useMeId,
   type FundState,
@@ -21,6 +24,7 @@ export default function MeetingsPage() {
   const can = useFundCan()
   const editor = can('fundStaff') || can('councilChair')
   const [adding, setAdding] = useState(false)
+  const [planning, setPlanning] = useState(false)
   const meetings = [...f.councilMeetings].sort((a, b) => b.meetingDate.localeCompare(a.meetingDate))
   const next = [...f.councilMeetings].filter(m => m.meetingDate >= todayISO()).sort((a, b) => a.meetingDate.localeCompare(b.meetingDate))[0]
   const council = isCouncil(me, f)
@@ -29,9 +33,10 @@ export default function MeetingsPage() {
   const [confirming, setConfirming] = useState(false)
 
   return (
-    <Page title="Council meetings" sub="Records of Children's Theatre Advisory Council meetings. The Council recommends; the Board decides."
+    <Page title="Council meetings" sub="The Children's Theatre Advisory Council meets after the pitch sessions to talk through applications the panels could not settle. The Council recommends; the Board decides."
       actions={<>
-        {editor && <button className={iAmExpected && !iConfirmed ? 'btn ghost' : 'btn'} onClick={() => setAdding(true)}>Record a meeting</button>}
+        {editor && <button className="btn ghost" onClick={() => setAdding(true)}>Record a past meeting</button>}
+        {editor && <button className={iAmExpected && !iConfirmed ? 'btn ghost' : 'btn'} onClick={() => setPlanning(true)}>Plan a meeting</button>}
         {iAmExpected && !iConfirmed && <button className="btn" onClick={() => setConfirming(true)}>Confirm my interests</button>}
       </>}>
       <div className="stack">
@@ -44,6 +49,7 @@ export default function MeetingsPage() {
         {meetings.length ? meetings.map(m => <MeetingCard key={m.id} m={m} />) : <div className="card pop"><Empty title="No meetings recorded" /></div>}
       </div>
       {adding && <RecordMeetingModal onClose={() => setAdding(false)} />}
+      {planning && <PlanMeetingModal onClose={() => setPlanning(false)} />}
       {confirming && next && <ConfirmMeetingModal m={next} onClose={() => setConfirming(false)} />}
     </Page>
   )
@@ -60,6 +66,7 @@ function MeetingCard({ m }: { m: CouncilMeeting }) {
   const apps = m.applicationsDiscussed.map(id => findApp(id, f)).filter(Boolean) as NonNullable<ReturnType<typeof findApp>>[]
   const hiddenFromMe = apps.filter(a => ['step_out', 'excluded', 'unsure'].includes(declStatus(me, a, f)))
   const visible = apps.filter(a => !hiddenFromMe.includes(a))
+  if (m.status === 'planned') return <PlannedCard m={m} />
   return (
     <div className="card flush pop">
       <div className="card-h">
@@ -127,6 +134,113 @@ function RecordMeetingModal({ onClose }: { onClose: () => void }) {
       </div>
       <Field label="Applications to discuss">{discussable.map(a => <Check key={a.id} checked={o.applicationsDiscussed.includes(a.id)} onChange={() => toggle('applicationsDiscussed', a.id)}>{a.card.projectTitle} ({a.card.organisationName})</Check>)}</Field>
       <Field label="Summary" hint="A short note of what the meeting covers. No discussion detail."><textarea rows={2} value={o.notes} onChange={e => setO({ ...o, notes: e.target.value })} /></Field>
+    </Modal>
+  )
+}
+
+function PlannedCard({ m }: { m: CouncilMeeting }) {
+  const f = useFund()
+  const me = useMeId()
+  const can = useFundCan()
+  const editor = can('fundStaff') || can('councilChair')
+  const [attending, setAttending] = useState(false)
+  const round = f.rounds.find(r => r.id === m.roundId)
+  const agenda = m.agenda ?? []
+  const replies = m.replies ?? {}
+  const toInvite = m.attendees.filter(p => !replies[p])
+  const happened = m.meetingDate <= todayISO()
+  const accepted = m.attendees.filter(p => replies[p] === 'accepted' && fundCan(p, 'council', f)).length
+  const q = meetingQuorum(f)
+  const extra = suggestedAgenda(f).filter(s => !agenda.some(a => a.applicationId === s.applicationId))
+  const next = editor
+    ? !m.invitedAt ? 'Check the agenda, then send the invitations.' : toInvite.length ? 'Some members have not been invited yet. Send the new invitations.' : !happened ? `Waiting for replies. ${accepted} of ${q} assessing members needed for a quorum have accepted.` : 'Record who attended.'
+    : replies[me] === 'invited' ? 'Please accept or send an apology.' : 'Confirm your interests before the meeting.'
+  return (
+    <div className="card flush pop">
+      <div className="card-h">
+        <h3>{fmtLongDate(m.meetingDate)}{m.startTime ? `, ${fmtTime(m.startTime)}` : ''}{round ? ` · ${round.name}` : ''}</h3>
+        <Tag tone={m.invitedAt ? 'blue' : 'soft'}>{m.invitedAt ? 'Invitations sent' : 'Planning'}</Tag>
+      </div>
+      <div className="lrow spread">
+        <div><div className="tiny muted" style={{ textTransform: 'uppercase', letterSpacing: '.05em' }}>What happens next</div><div className="small">{next}</div></div>
+        <div className="row" style={{ gap: 6 }}>
+          {editor && toInvite.length > 0 && <button className="btn small" onClick={() => sendMeetingInvites(m.id)}>{m.invitedAt ? 'Send new invitations' : 'Send invitations'}</button>}
+          {editor && happened && <button className="btn small" onClick={() => setAttending(true)}>Record attendance</button>}
+          {replies[me] === 'invited' && <><button className="btn ghost small" onClick={() => replyToMeeting(m.id, 'declined')}>Send apology</button><button className="btn small" onClick={() => replyToMeeting(m.id, 'accepted')}>Accept</button></>}
+        </div>
+      </div>
+      <div className="kv">
+        <div className="k">Where</div><div>{m.location ?? 'Online'}</div>
+        <div className="k">Agenda</div>
+        <div>
+          {agenda.length === 0 && <span className="small muted">No applications need discussion yet.</span>}
+          {agenda.map(a => {
+            const app = findApp(a.applicationId, f)
+            if (!app) return null
+            const out = ['step_out', 'excluded', 'unsure'].includes(declStatus(me, app, f))
+            return (
+              <div key={a.applicationId} className="row small" style={{ gap: 8 }}>
+                <span className="grow">{out ? <span className="muted">An item you will step out for</span> : <><span className="applicant-text bold">{app.card.projectTitle}</span> <span className="muted">({app.card.organisationName}). {a.reason}.</span></>}</span>
+                {editor && !m.invitedAt && <button className="link small" onClick={() => setAgenda(m.id, agenda.filter(x => x.applicationId !== a.applicationId))}>Remove</button>}
+              </div>
+            )
+          })}
+          {editor && extra.map(x => (
+            <div key={x.applicationId} className="row small" style={{ gap: 8 }}>
+              <span className="grow muted">Also needs discussion: {findApp(x.applicationId, f)?.card.projectTitle}. {x.reason}.</span>
+              <button className="link small" onClick={() => setAgenda(m.id, [...agenda, x])}>Add</button>
+            </div>
+          ))}
+        </div>
+        <div className="k">Invited</div>
+        <div>{m.attendees.map(p => (
+          <div key={p} className="row small" style={{ gap: 8 }}>
+            <span className="grow">{nameOf(p)}{fundRolesOf(p, f).includes('board_liaison') ? ' (Board liaison, non-assessing)' : fundRolesOf(p, f).includes('council_chair') ? ' (chair)' : ''}</span>
+            {replies[p] ? <Tag tone={REPLY[replies[p]][0]}>{REPLY[replies[p]][1]}</Tag> : <Tag tone="soft">Not invited yet</Tag>}
+          </div>
+        ))}
+        <div className="tiny muted" style={{ marginTop: 4 }}>Quorum: {q} assessing members (more than half).</div></div>
+      </div>
+      {attending && <AttendanceModal m={m} onClose={() => setAttending(false)} />}
+    </div>
+  )
+}
+
+function AttendanceModal({ m, onClose }: { m: CouncilMeeting; onClose: () => void }) {
+  const f = useFund()
+  const [present, setPresent] = useState(m.attendees.filter(p => m.replies?.[p] !== 'declined'))
+  const q = meetingQuorum(f)
+  const count = present.filter(p => fundCan(p, 'council', f)).length
+  return (
+    <Modal title={`Who attended on ${fmtDate(m.meetingDate)}`} onClose={onClose}
+      footer={<><button className="btn ghost small" onClick={onClose}>Cancel</button><button className="btn small" onClick={() => recordMeetingAttendance(m.id, present) && onClose()}>Record attendance</button></>}>
+      <div className="stack">
+        {m.attendees.map(p => <Check key={p} checked={present.includes(p)} onChange={v => setPresent(v ? [...present, p] : present.filter(x => x !== p))}>{nameOf(p)}</Check>)}
+        <div className={count >= q ? 'small' : 'alert warn small'}>{count} assessing {count === 1 ? 'member' : 'members'} present; {q} needed for a quorum.{count < q ? ' Without a quorum the meeting cannot settle recommendations.' : ''}</div>
+        <div className="small muted">Anyone not ticked is recorded as an apology. The agenda items are recorded as discussed.</div>
+      </div>
+    </Modal>
+  )
+}
+
+function PlanMeetingModal({ onClose }: { onClose: () => void }) {
+  const f = useFund()
+  const round = f.rounds.find(r => r.status === 'open' || r.status === 'assessing')
+  const [o, setO] = useState({ meetingDate: '', startTime: '17:30', location: 'Video call', roundId: round?.id ?? '' })
+  const agenda = suggestedAgenda(f, o.roundId || undefined)
+  return (
+    <Modal title="Plan a Council meeting" onClose={onClose}
+      footer={<><button className="btn ghost small" onClick={onClose}>Cancel</button><button className="btn small" onClick={() => planCouncilMeeting(o) && onClose()}>Plan meeting</button></>}>
+      <div className="stack">
+        <div className="grid2">
+          <Field label="Date"><input type="date" value={o.meetingDate} onChange={e => setO({ ...o, meetingDate: e.target.value })} /></Field>
+          <Field label="Start time"><input type="time" value={o.startTime} onChange={e => setO({ ...o, startTime: e.target.value })} /></Field>
+        </div>
+        <Field label="Where"><input type="text" value={o.location} onChange={e => setO({ ...o, location: e.target.value })} /></Field>
+        <Field label="Round"><select value={o.roundId} onChange={e => setO({ ...o, roundId: e.target.value })}><option value="">Ordinary meeting</option>{f.rounds.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></Field>
+        <div className="small"><span className="bold">Suggested agenda:</span> {agenda.length ? agenda.map(a => findApp(a.applicationId, f)?.card.projectTitle).join(', ') : 'nothing needs discussion yet'}. You can change it after planning.</div>
+        <div className="small muted">Plan it after the round's pitch sessions, once the panels have assessed. Every current Council member and the Board liaison are invited.</div>
+      </div>
     </Modal>
   )
 }
