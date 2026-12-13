@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BrowserRouter, HashRouter, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { BrowserRouter, HashRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import {
   CalendarDays, CheckSquare, ClipboardList, FileText, FolderOpen, Gavel, LayoutDashboard, Mail, Scale, Search, Settings as Cog, ShieldCheck,
-  Users, UsersRound, CalendarRange, ChevronDown, Menu as MenuIcon,
+  Users, UsersRound, CalendarRange, ChevronDown,
 } from 'lucide-react'
 import { allActions, allDecisions, can, canSeeFile, canSeeMeeting, canSeeResolution, get, isOverdue, log, mutate, openMeetingVotes, personName, rebuildStalePacks, resetDemo, sendDueReminders, syncResolutions, toast, useMe, useStore, visibleActions, visibleDecisions } from './store'
 import { ACCESS_LABEL, fmtDate, fullName, nowISO, stripHtml } from './lib'
@@ -18,7 +18,8 @@ import { People, Interests, Committees, Profile } from './pages/People'
 import { WorkPlan, SettingsPage, AuditLog } from './pages/Admin'
 // Fund module: shell, module guard, switcher and demo bar live in src/fund
 import FundShell from './fund/FundShell'
-import { DemoBar, ModuleSwitcher, RequireModule } from './fund/modules'
+import { DemoBar, RequireModule } from './fund/modules'
+import { MobileHeader, SideBar, type NavSection } from './SiteNav'
 import { MODULES } from './modules'
 
 function signIn() {
@@ -163,9 +164,6 @@ function Shell() {
   const s = useStore()
   const nav = useNavigate()
   const [search, setSearch] = useState(false)
-  const [navOpen, setNavOpen] = useState(false)
-  const loc = useLocation()
-  useEffect(() => { setNavOpen(false) }, [loc.pathname])
   // sign out after the period of inactivity set in Settings
   const timeout = s.settings.sessionTimeoutMins
   useEffect(() => {
@@ -186,39 +184,40 @@ function Shell() {
   const myActions = allActions(s).filter(a => a.minute.owners?.includes(me.id) && !['done', 'cancelled'].includes(a.minute.status ?? '')).length
   const toSign = s.files.filter(f => f.sign?.status === 'pending' && f.sign.signers.includes(me.id) && !f.sign.signed.includes(me.id)).length
   const openVotes = s.resolutions.filter(r => r.status === 'voting' && r.voters.includes(me.id) && !r.ballots.some(b => b.person === me.id)).length + openMeetingVotes(s, me).length
-  const L = ({ to, icon: I, children, badge, end }: { to: string; icon: typeof Users; children: string; badge?: number; end?: boolean }) =>
-    <NavLink to={to} end={end} className={({ isActive }) => (isActive ? 'on' : '')}><I size={17} />{children}{!!badge && <span className="badge">{badge}</span>}</NavLink>
+  const sections: NavSection[] = [
+    { entries: [
+      { key: 'dash', to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true, badge: toSign },
+      { key: 'meetings', to: '/meetings', label: 'Meetings', icon: CalendarDays },
+      { key: 'actions', to: '/actions', label: 'Actions', icon: CheckSquare, badge: myActions },
+      { key: 'decisions', to: '/decisions', label: 'Decisions', icon: Gavel },
+      { key: 'between', to: '/between', label: 'Between meetings', icon: Mail, badge: openVotes },
+    ] },
+    { heading: 'Records', entries: [
+      { key: 'documents', to: '/documents', label: 'Documents', icon: FolderOpen },
+      { key: 'interests', to: '/interests', label: 'Interests', icon: Scale },
+      { key: 'people', to: '/people', label: 'People', icon: Users },
+      { key: 'committees', to: '/committees', label: 'Committees', icon: UsersRound },
+      { key: 'workplan', to: '/workplan', label: 'Annual work plan', icon: CalendarRange },
+    ] },
+    ...(can(me, 'admin') ? [{ heading: 'Admin', entries: [
+      { key: 'audit', to: '/audit', label: 'Audit log', icon: ShieldCheck },
+      { key: 'settings', to: '/settings', label: 'Settings', icon: Cog },
+    ] }] : []),
+  ]
+  // On phones the Records and Admin pages fold into one accordion each.
+  const phoneSections: NavSection[] = [
+    sections[0],
+    { entries: sections.slice(1).map(sec => ({ key: sec.heading!, to: sec.entries[0].to, label: sec.heading!, icon: sec.entries[0].icon, children: sec.entries.map(e => ({ to: e.to, label: e.label })) })) },
+  ]
   return (
-    <div className={`shell ${navOpen ? 'nav-open' : ''}`}>
-      {navOpen && <div className="side-scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />}
+    <div className="shell">
       <a className="skip" href="#main" onClick={e => { e.preventDefault(); const m = document.getElementById('main'); m?.focus() }}>Skip to main content</a>
-      <aside className="side governance" id="main-nav" style={{ background: MODULES.governance.colour }}>
-        <div className="side-brand">
-          <img src={import.meta.env.BASE_URL + 'logos/initiative-cream.png'} alt="National Children's Theatre Initiative" />
-          <div className="app">The Initiative Hub</div>
-          <ModuleSwitcher />
-        </div>
-        <nav className="nav" aria-label="Main">
-          <L to="/" icon={LayoutDashboard} end badge={toSign}>Dashboard</L>
-          <L to="/meetings" icon={CalendarDays}>Meetings</L>
-          <L to="/actions" icon={CheckSquare} badge={myActions}>Actions</L>
-          <L to="/decisions" icon={Gavel}>Decisions</L>
-          <L to="/between" icon={Mail} badge={openVotes}>Between meetings</L>
-          <hr />
-          <L to="/documents" icon={FolderOpen}>Documents</L>
-          <L to="/interests" icon={Scale}>Interests</L>
-          <L to="/people" icon={Users}>People</L>
-          <L to="/committees" icon={UsersRound}>Committees</L>
-          <L to="/workplan" icon={CalendarRange}>Annual work plan</L>
-          {can(me, 'admin') && <><hr /><L to="/audit" icon={ShieldCheck}>Audit log</L><L to="/settings" icon={Cog}>Settings</L></>}
-        </nav>
-        <div className="side-foot">Theatre for Every Child.</div>
-      </aside>
+      <SideBar sections={sections} label="Main" colour={MODULES.governance.colour} className="governance" />
       <div className="mainwrap">
         {/* Fund module: shared demo bar with the Fund people in the "Viewing as" picker */}
         <DemoBar />
+        <MobileHeader sections={phoneSections} actions={[{ label: 'My profile and security', to: '/profile' }, { label: 'Sign out', onClick: () => signOut() }]} />
         <header className="topbar">
-          <button className="iconbtn navbtn" aria-label={navOpen ? 'Close menu' : 'Open menu'} aria-expanded={navOpen} aria-controls="main-nav" onClick={() => setNavOpen(v => !v)}><MenuIcon size={18} /></button>
           <button className="searchbtn" onClick={() => setSearch(true)}><Search size={15} />Search <span className="right"><kbd>Ctrl</kbd> <kbd>K</kbd></span></button>
           <div className="right" />
           <Menu trigger={<button className="row" style={{ background: 'none', border: 0, cursor: 'pointer', gap: 8, color: 'var(--ink)' }}>
