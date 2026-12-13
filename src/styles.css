@@ -449,8 +449,18 @@ h2.h3 { font-size: 16px; font-weight: 700; letter-spacing: normal; line-height: 
 .side.governance { background: #073b4c; }
 .side.fund { background: #3f2366; }
 .side-brand .modname { margin-top: 2px; font-size: 20px; font-weight: 700; color: var(--paper); line-height: 1.2; }
-.side.fund .side-brand .modname { border-left: 4px solid #9b5de5; padding-left: 10px; }
-.side.governance .side-brand .modname { border-left: 4px solid #118ab2; padding-left: 10px; }
-.side-brand .modname span { display: block; font-size: 12px; font-weight: 500; color: rgba(255, 248, 231, 0.75); margin-top: 2px; }
+.side-brand .modname { border-left: 4px solid; padding-left: 10px; }
+.modpick { position: relative; }
+.side-brand button.modname { display: block; width: 100%; text-align: left; background: none; border-top: 0; border-right: 0; border-bottom: 0; cursor: pointer; font-family: inherit; font-size: 20px; font-weight: 700; line-height: 1.2; color: var(--paper); border-radius: 0; padding: 0 0 0 10px; min-height: 0; box-shadow: none; }
+.side-brand button.modname:hover .modname-sw, .side-brand button.modname[aria-expanded="true"] .modname-sw { background: rgba(255, 248, 231, 0.16); color: var(--paper); }
+.modname-t { display: block; }
+.side-brand .modname-sw { display: inline-flex; align-items: center; gap: 2px; margin-top: 8px; padding: 2px 6px 2px 8px; border: 1px solid rgba(255, 248, 231, 0.3); border-radius: 999px; font-size: 11px; font-weight: 600; color: rgba(255, 248, 231, 0.85); }
+.modlist { list-style: none; margin: 10px 0 0; padding: 4px; background: var(--paper); border-radius: var(--r-md); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); }
+.modlist a { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 6px; color: var(--ink); text-decoration: none; }
+.modlist a:hover, .modlist a:focus-visible { background: var(--wash); }
+.modlist a.on { background: var(--cream-deep); }
+.modlist i { flex: none; width: 14px; height: 30px; border-radius: 4px; border-left: 4px solid; }
+.modlist b { display: block; font-size: 14px; }
+.modlist small { display: block; font-size: 12px; color: var(--ink-soft); line-height: 1.3; }
+.side-brand .modname-d { display: block; font-size: 12px; font-weight: 500; color: rgba(255, 248, 231, 0.75); margin-top: 2px; }
 .modlabel { display: inline-block; font-size: 12px; font-weight: 600; border-left: 3px solid; padding: 0 0 0 7px; margin-bottom: 6px; }
-.side.fund .modswitch a.on { color: #3f2366; }

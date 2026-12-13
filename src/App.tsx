@@ -19,6 +19,7 @@ import { WorkPlan, SettingsPage, AuditLog } from './pages/Admin'
 // Fund module: shell, module guard, switcher and demo bar live in src/fund
 import FundShell from './fund/FundShell'
 import { DemoBar, ModuleSwitcher, RequireModule } from './fund/modules'
+import { MODULES } from './modules'
 
 function signIn() {
   mutate(s => { s.signedIn = true; const p = s.people.find(x => x.id === s.userId); if (p) p.lastSignIn = nowISO() })
@@ -191,12 +192,11 @@ function Shell() {
     <div className={`shell ${navOpen ? 'nav-open' : ''}`}>
       {navOpen && <div className="side-scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />}
       <a className="skip" href="#main" onClick={e => { e.preventDefault(); const m = document.getElementById('main'); m?.focus() }}>Skip to main content</a>
-      <aside className="side governance" id="main-nav">
+      <aside className="side governance" id="main-nav" style={{ background: MODULES.governance.colour }}>
         <div className="side-brand">
           <img src={import.meta.env.BASE_URL + 'logos/initiative-cream.png'} alt="National Children's Theatre Initiative" />
           <div className="app">The Initiative Hub</div>
-          <div className="modname">Governance</div>
-          <ModuleSwitcher />{/* Fund module: Board / Fund switcher for people with both */}
+          <ModuleSwitcher />
         </div>
         <nav className="nav" aria-label="Main">
           <L to="/" icon={LayoutDashboard} end badge={toSign}>Dashboard</L>

@@ -12,6 +12,7 @@ import { Menu, Modal, Tag } from '../ui'
 import type { Person } from '../types'
 import type { FundCapName } from './types'
 import { DemoBar, ModuleSwitcher } from './modules'
+import { MODULES } from '../modules'
 import { ROLE_LABEL, STAGE_NAME, canSeeApplication, registerAccess, canSeeCard, fundRolesOf, missingAcks, useFund, useFundCan, useMeId, usePeople, useTasks } from './store'
 import FundHome from './pages/Home'
 import FundTasks from './pages/Tasks'
@@ -119,11 +120,10 @@ export default function FundShell() {
 
   return (
     <div className="shell fund-shell">
-      <aside className="side fund">
+      <aside className="side fund" style={{ background: MODULES.fund.colour }}>
         <div className="side-brand">
           <img src={import.meta.env.BASE_URL + 'logos/initiative-cream.png'} alt="National Children's Theatre Initiative" />
           <div className="app">The Initiative Hub</div>
-          <div className="modname">Fund<span>Children's Theatre Investment Fund</span></div>
           <ModuleSwitcher />
         </div>
         <nav className="nav" aria-label="Fund">

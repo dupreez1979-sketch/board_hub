@@ -2,10 +2,6 @@
    white surface, thin borders, pink only for the one main action and the current page marker. */
 
 /* Board / Fund switcher under the logo, for people with both modules */
-.modswitch { display: grid; grid-template-columns: 1fr 1fr; margin-top: 14px; border: 1px solid rgba(255, 248, 231, 0.3); border-radius: var(--r-md); overflow: hidden; }
-.modswitch a { text-align: center; padding: 6px 0; font-size: 13px; font-weight: 600; color: rgba(255, 248, 231, 0.82); text-decoration: none; }
-.modswitch a:hover { background: rgba(255, 248, 231, 0.08); color: var(--paper); }
-.modswitch a.on { background: var(--brand-cream); color: var(--ink); }
 .side-brand .app.fund { text-transform: none; letter-spacing: 0; font-size: 14px; line-height: 1.35; color: var(--brand-cream); }
 
 /* figure tiles */
